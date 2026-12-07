@@ -6,6 +6,7 @@ export interface TicketNote {
   id: string;
   text: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface PersistedQueueState {
@@ -174,6 +175,51 @@ export function addTicketNote(
       [ticketId]: [...existing, nextNote],
     },
     drafts: nextDrafts,
+  };
+}
+
+export function editTicketNote(
+  state: PersistedQueueState,
+  ticketId: string,
+  noteId: string,
+  newText: string,
+  updatedAt: string = new Date().toISOString(),
+): PersistedQueueState {
+  const trimmed = newText.trim();
+  if (!trimmed) return state;
+
+  const existing = state.notes[ticketId] ?? [];
+  const nextList = existing.map((n) =>
+    n.id === noteId ? { ...n, text: trimmed, updatedAt } : n,
+  );
+
+  return {
+    ...state,
+    notes: {
+      ...state.notes,
+      [ticketId]: nextList,
+    },
+  };
+}
+
+export function deleteTicketNote(
+  state: PersistedQueueState,
+  ticketId: string,
+  noteId: string,
+): PersistedQueueState {
+  const existing = state.notes[ticketId] ?? [];
+  const nextList = existing.filter((n) => n.id !== noteId);
+  const nextNotes = { ...state.notes };
+
+  if (nextList.length === 0) {
+    delete nextNotes[ticketId];
+  } else {
+    nextNotes[ticketId] = nextList;
+  }
+
+  return {
+    ...state,
+    notes: nextNotes,
   };
 }
 

@@ -15,7 +15,9 @@ import {
   applyPersistedState,
   clearQueueState,
   createEmptyPersistedState,
+  deleteTicketNote,
   discardNoteDraft,
+  editTicketNote,
   loadQueueState,
   markTicketDuplicate,
   saveQueueState,
@@ -166,6 +168,18 @@ export default function App() {
     setPersisted((prev) => discardNoteDraft(prev, ticketId));
   };
 
+  const handleEditNote = (
+    ticketId: string,
+    noteId: string,
+    newText: string,
+  ) => {
+    setPersisted((prev) => editTicketNote(prev, ticketId, noteId, newText));
+  };
+
+  const handleDeleteNote = (ticketId: string, noteId: string) => {
+    setPersisted((prev) => deleteTicketNote(prev, ticketId, noteId));
+  };
+
   const handleMarkDuplicate = (duplicateId: string, primaryId: string) => {
     setPersisted((prev) => markTicketDuplicate(prev, duplicateId, primaryId));
     setSelectedId(primaryId);
@@ -193,59 +207,58 @@ export default function App() {
         onResetDemo={handleResetDemo}
       />
 
-      <OpsRadar
-        horizonPills={horizonPills}
-        categoryPills={categoryPills}
-        activeFilter={activeFilter}
-        onSelectFilter={setActiveFilter}
-      />
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-12">
-        {/* Left Pane: Prioritized Queue */}
-        <section className="space-y-3 lg:col-span-7" aria-label="Ticket queue">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>
-              Showing <strong className="text-slate-800">{filteredTickets.length}</strong>{' '}
-              {filteredTickets.length === 1 ? 'ticket' : 'tickets'}
-            </span>
-            <span>Ordered by priority · saved locally in this browser</span>
-          </div>
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-12">
+        {/* Left Pane: Filter Popover + Compact Prioritized Queue */}
+        <section className="space-y-2.5 lg:col-span-7" aria-label="Ticket queue">
+          <OpsRadar
+            horizonPills={horizonPills}
+            categoryPills={categoryPills}
+            activeFilter={activeFilter}
+            visibleCount={filteredTickets.length}
+            totalCount={rankedTickets.length}
+            onSelectFilter={setActiveFilter}
+          />
 
           {filteredTickets.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
               No tickets match this filter on {dataDate}.
             </div>
           ) : (
-            filteredTickets.map((item) => {
-              const id = item.ticket.ticket_id;
-              const tucked =
-                activeFilter.kind === 'category' &&
-                activeFilter.id === 'duplicate_pair'
-                  ? []
-                  : (tuckedByPrimary.get(id) ?? []);
-              return (
-                <TicketCard
-                  key={id}
-                  evaluated={item}
-                  selected={selectedEvaluated?.ticket.ticket_id === id}
-                  hasDraft={Boolean(persisted.drafts[id])}
-                  isDuplicatePair={
-                    getDuplicatePartner(id, duplicatePairs) !== null
-                  }
-                  tuckedDuplicates={tucked}
-                  showTucked={Boolean(expandedTucked[id])}
-                  onToggleTucked={() =>
-                    setExpandedTucked((prev) => ({ ...prev, [id]: !prev[id] }))
-                  }
-                  onSelect={setSelectedId}
-                  selectedTicketId={selectedEvaluated?.ticket.ticket_id ?? null}
-                />
-              );
-            })
+            <div className="space-y-2">
+              {filteredTickets.map((item) => {
+                const id = item.ticket.ticket_id;
+                const tucked =
+                  activeFilter.kind === 'category' &&
+                  activeFilter.id === 'duplicate_pair'
+                    ? []
+                    : (tuckedByPrimary.get(id) ?? []);
+                return (
+                  <TicketCard
+                    key={id}
+                    evaluated={item}
+                    selected={selectedEvaluated?.ticket.ticket_id === id}
+                    hasDraft={Boolean(persisted.drafts[id])}
+                    isDuplicatePair={
+                      getDuplicatePartner(id, duplicatePairs) !== null
+                    }
+                    tuckedDuplicates={tucked}
+                    showTucked={Boolean(expandedTucked[id])}
+                    onToggleTucked={() =>
+                      setExpandedTucked((prev) => ({
+                        ...prev,
+                        [id]: !prev[id],
+                      }))
+                    }
+                    onSelect={setSelectedId}
+                    selectedTicketId={selectedEvaluated?.ticket.ticket_id ?? null}
+                  />
+                );
+              })}
+            </div>
           )}
         </section>
 
-        {/* Right Pane: Ticket Drawer */}
+        {/* Right Pane: Immediately Editable Ticket Drawer */}
         <section className="lg:col-span-5" aria-label="Ticket detail drawer">
           <TicketDrawer
             evaluated={selectedEvaluated}
@@ -273,6 +286,8 @@ export default function App() {
             onChangeDraft={handleDraftChange}
             onSaveNote={handleSaveNote}
             onDiscardDraft={handleDiscardDraft}
+            onEditNote={handleEditNote}
+            onDeleteNote={handleDeleteNote}
             onMarkDuplicate={handleMarkDuplicate}
             onUnmarkDuplicate={handleUnmarkDuplicate}
           />

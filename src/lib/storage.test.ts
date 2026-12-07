@@ -7,7 +7,9 @@ import {
   applyPersistedState,
   clearQueueState,
   createEmptyPersistedState,
+  deleteTicketNote,
   discardNoteDraft,
+  editTicketNote,
   loadQueueState,
   markTicketDuplicate,
   saveQueueState,
@@ -109,5 +111,33 @@ describe('Browser persistence & draft recovery (src/lib/storage.ts)', () => {
     saveQueueState(setTicketStatus(createEmptyPersistedState(), 'T-111', 'resolved'), storage);
     clearQueueState(storage);
     expect(loadQueueState(storage)).toEqual(createEmptyPersistedState());
+  });
+
+  it('supports editing and deleting user-added notes while keeping original CSV notes intact', () => {
+    let state = createEmptyPersistedState();
+    state = addTicketNote(state, 'T-104', 'Initial claim note', '2026-10-05T10:00:00.000Z');
+    const noteId = state.notes['T-104'][0].id;
+
+    state = editTicketNote(
+      state,
+      'T-104',
+      noteId,
+      'Updated UPS claim #9912',
+      '2026-10-05T10:05:00.000Z',
+    );
+    expect(state.notes['T-104'][0].text).toBe('Updated UPS claim #9912');
+    expect(state.notes['T-104'][0].updatedAt).toBe('2026-10-05T10:05:00.000Z');
+
+    const mergedAfterEdit = applyPersistedState(SAMPLE_TICKETS, state);
+    const t104Edited = mergedAfterEdit.find((t) => t.ticket_id === 'T-104')!;
+    expect(t104Edited.notes).toContain('Carrier claim not filed yet.');
+    expect(t104Edited.notes).toContain('Updated UPS claim #9912');
+
+    state = deleteTicketNote(state, 'T-104', noteId);
+    expect(state.notes['T-104']).toBeUndefined();
+
+    const mergedAfterDelete = applyPersistedState(SAMPLE_TICKETS, state);
+    const t104AfterDelete = mergedAfterDelete.find((t) => t.ticket_id === 'T-104')!;
+    expect(t104AfterDelete.notes).toBe('Carrier claim not filed yet.');
   });
 });
