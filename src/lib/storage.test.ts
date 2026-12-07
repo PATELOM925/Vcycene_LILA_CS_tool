@@ -92,6 +92,13 @@ describe('Browser persistence & draft recovery (src/lib/storage.ts)', () => {
     const t109Restored = mergedAfterUnmark.find((t) => t.ticket_id === 'T-109')!;
     expect(t109Restored.status).toBe('open');
     expect(t109Restored.duplicateOf).toBeUndefined();
+
+    // Manually setting status to duplicate without markTicketDuplicate leaves duplicateOf unset
+    const manualOnly = setTicketStatus(createEmptyPersistedState(), 'T-106', 'duplicate');
+    const mergedManual = applyPersistedState(SAMPLE_TICKETS, manualOnly);
+    const t106 = mergedManual.find((t) => t.ticket_id === 'T-106')!;
+    expect(t106.status).toBe('duplicate');
+    expect(t106.duplicateOf).toBeUndefined();
   });
 
   it('recovers gracefully from corrupted storage and resets cleanly', () => {

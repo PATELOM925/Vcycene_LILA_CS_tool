@@ -63,8 +63,8 @@ export function TicketDrawer({
     relatedTicketIds,
   } = evaluated;
 
-  const isConfirmedDuplicate =
-    ticket.status.toLowerCase() === 'duplicate' || Boolean(ticket.duplicateOf);
+  const isTuckedDuplicate =
+    ticket.status.toLowerCase() === 'duplicate' && Boolean(ticket.duplicateOf);
   const hasDraft = draftText.length > 0;
 
   return (
@@ -114,7 +114,7 @@ export function TicketDrawer({
             </button>
           </div>
 
-          {duplicatePartner.role === 'candidate' && !isConfirmedDuplicate && (
+          {duplicatePartner.role === 'candidate' && !isTuckedDuplicate && (
             <button
               type="button"
               onClick={() =>
@@ -126,10 +126,10 @@ export function TicketDrawer({
             </button>
           )}
 
-          {isConfirmedDuplicate && (
+          {isTuckedDuplicate && (
             <div className="mt-2 flex items-center justify-between gap-2">
               <span className="text-fuchsia-800">
-                Tucked under {ticket.duplicateOf ?? duplicatePartner.partnerId}.
+                Tucked under {ticket.duplicateOf}.
               </span>
               <button
                 type="button"

@@ -65,16 +65,31 @@ describe('Ops Radar signals & duplicate detection (src/lib/signals.ts)', () => {
     expect(idsFor('next_10d')).not.toContain('T-111');
   });
 
-  it('updates horizon and category counts live across date steps (Oct 6, Oct 7, Oct 10)', () => {
+  it('updates T-104/T-108 labels and horizon counts live across date steps (Oct 6, Oct 7, Oct 10)', () => {
     const pairs = detectDuplicatePairs(SAMPLE_TICKETS);
 
-    // +1d Oct 6: T-104 due today (0d left), T-108 4d left
+    // +1d Oct 6: T-104 Due Today (Last Day), T-108 4 days left
     const oct6 = rankTickets(SAMPLE_TICKETS, '2026-10-06');
+    const oct6T104 = oct6.find((e) => e.ticket.ticket_id === 'T-104')!;
+    const oct6T108 = oct6.find((e) => e.ticket.ticket_id === 'T-108')!;
+    expect(oct6T104.policyWindow.statusLabel).toBe('Due Today (Last Day)');
+    expect(oct6T108.policyWindow.statusLabel).toMatch(/4 days left/);
+
     const oct6Horizons = buildHorizonPills(oct6);
     expect(oct6Horizons.find((p) => p.id === 'tomorrow_1d')?.count).toBe(1);
+    expect(oct6Horizons.find((p) => p.id === 'next_5d')?.count).toBe(2);
 
-    // +2d Oct 7: T-104 expired -> flagged for Needs Manager
+    // +2d Oct 7: T-104 Expired -> flagged for Needs Manager; T-108 3 days left
     const oct7 = rankTickets(SAMPLE_TICKETS, '2026-10-07');
+    const oct7T104 = oct7.find((e) => e.ticket.ticket_id === 'T-104')!;
+    const oct7T108 = oct7.find((e) => e.ticket.ticket_id === 'T-108')!;
+    expect(oct7T104.policyWindow.statusLabel).toBe('Expired');
+    expect(oct7T108.policyWindow.statusLabel).toMatch(/3 days left/);
+
+    const oct7Horizons = buildHorizonPills(oct7);
+    expect(oct7Horizons.find((p) => p.id === 'tomorrow_1d')?.count).toBe(0);
+    expect(oct7Horizons.find((p) => p.id === 'next_5d')?.count).toBe(2); // T-108 (3d), T-102 (5d)
+
     const oct7Categories = buildCategoryPills(oct7, pairs);
     const needsManagerOct7 = oct7
       .filter((e) => matchesCategoryFilter(e, 'needs_manager', pairs))
@@ -82,8 +97,13 @@ describe('Ops Radar signals & duplicate detection (src/lib/signals.ts)', () => {
     expect(needsManagerOct7).toContain('T-104');
     expect(oct7Categories.find((p) => p.id === 'needs_manager')?.count).toBe(3);
 
-    // +5d Oct 10: T-108 due today (0d left) -> enters Tomorrow (+1d) horizon
+    // +5d Oct 10: T-108 Due Today (Last Day) -> enters Tomorrow (+1d) horizon
     const oct10 = rankTickets(SAMPLE_TICKETS, '2026-10-10');
+    const oct10T108 = oct10.find((e) => e.ticket.ticket_id === 'T-108')!;
+    expect(oct10T108.policyWindow.statusLabel).toBe('Due Today (Last Day)');
+
+    const oct10Horizons = buildHorizonPills(oct10);
+    expect(oct10Horizons.find((p) => p.id === 'tomorrow_1d')?.count).toBe(1);
     const tomorrowOct10 = oct10
       .filter((e) => matchesHorizonFilter(e, 'tomorrow_1d'))
       .map((e) => e.ticket.ticket_id);

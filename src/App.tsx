@@ -140,6 +140,15 @@ export default function App() {
     Object.keys(persisted.duplicateLinks).length > 0;
 
   const handleStatusChange = (ticketId: string, status: TicketStatus) => {
+    if (status.toLowerCase() === 'duplicate') {
+      const partner = getDuplicatePartner(ticketId, duplicatePairs);
+      if (partner && partner.role === 'candidate') {
+        setPersisted((prev) =>
+          markTicketDuplicate(prev, ticketId, partner.partnerId),
+        );
+        return;
+      }
+    }
     setPersisted((prev) => setTicketStatus(prev, ticketId, status));
   };
 
