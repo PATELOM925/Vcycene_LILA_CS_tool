@@ -40,3 +40,33 @@
    - Inclusive deadline boundaries: `T-104` shows `1 day left` on `Oct 5`, `Due Today (Last Day)` on `Oct 6`, and `Expired` on `Oct 7`; `T-108` shows `Due Today (Last Day)` on `Oct 10` and `Window Closed` on `Oct 11`.
    - `T-112` (`v2.4.0`) and `T-106` (`v2.4.1` Wi-Fi) are NOT flagged as `v2.4.1` mid-cycle halts.
 
+## V2- Queue UI, Browser Persistence & Ops Action Radar
+
+### UI Layout (SDS — Simple, Direct, Short)
+- 2-pane layout (responsive on smaller screens):
+  - **Header:** App title (`LILA Monday Queue`), active scenario clock badge (`DATA_DATE: Mon, Oct 5, 2026`), clickable date stepper (`Oct 5 [Default]`, `+1d Oct 6`, `+5d Oct 10`) that recalculates priorities/deadlines live, and `Reset Demo Data` button.
+  - **Ops Action Radar (2 separate clickable filter rows — keep time horizons and categories distinct):**
+    - **Deadline Horizons (calendar days from `DATA_DATE`):** `All (12)` · `Overdue / Today` · `Tomorrow (+1d)` · `Next 2d` · `Next 5d` · `Next 10d` (includes `T-102` via `refundWindowEndDate`).
+    - **Category / Owner Pills:** `Urgent — Today` · `Firmware / Wei` · `Warehouse Stalls` · `Needs Manager` · `Duplicate Pair` · `Resolved` (count badge on every pill + short 1-line context bar when active).
+  - **Left Pane (Prioritized Queue):** Each ticket card shows `ticket_id`, customer, country, firmware, priority tier badge (`P0 · Act Now`, `P1 · High`, `P2 · Today`, `P3 · Low`), status badge, multi-owner badges, issue category badge, plain-English "why first" reasons, and a **short color-coded severity progress bar** (`red` = expiring <=2d or critical overdue, `amber` = <=7d left or stalled >=5d, `purple` = past 30d warranty-only, `emerald` = on track).
+  - **Right Pane (Ticket Drawer):** Ticket details (`opened`, `delivered`, `firmware`, `last_reply_from/date`, original `notes`), policy & refund-window breakdown, related ticket links, status dropdown (`open`, `waiting on us`, `waiting on warehouse`, `waiting on customer`, `escalated`, `duplicate`, `resolved`), timestamped notes list, and note input.
+
+### Persistence & Draft Recovery (`src/lib/storage.ts`)
+- Save edits in `localStorage` under `lila_queue_v1` (per-browser persistence; PostgreSQL/D1 noted as future scale step):
+  - Status changes and added timestamped notes persist immediately and survive hard refresh.
+  - **Gmail-style unsaved draft recovery:** typing in the note box auto-saves per `ticket_id`; refreshing restores unsaved text with an `Unsaved Draft` badge + `Save Note` / `Discard` buttons.
+  - `Reset Demo Data` clears `lila_queue_v1` back to the clean 12-row CSV baseline.
+
+### Duplicate Handling & Pattern Signals (`src/lib/signals.ts`)
+- Keep all 12 tickets loaded; never auto-hide or auto-merge.
+- Detect same-customer + same-delivery pairs (`T-101 ↔ T-109`) and show `Duplicate Pair` badge + cross-link in both drawers.
+- 1-click **"Mark as Duplicate of T-101"** button sets `T-109` status -> `duplicate`, sets `duplicateOf: "T-101"`, logs a cross-reference note, and tucks `T-109` under `T-101` with a toggle to reveal/unmark anytime (still visible under `Duplicate Pair`).
+- Surface the `v2.4.1` mid-cycle halt cluster (`T-101/T-109`, `T-102`, `T-103`) while clearly contrasting `T-112` (`v2.4.0`, blinking amber only) and `T-106` (`v2.4.1`, Wi-Fi setup).
+
+## V2 Acceptance Criteria
+1. `npm test` (including new tests for `signals.ts` and `storage.ts`), `npm run typecheck`, and `npm run build` all pass.
+2. On dev server, status changes, saved notes, unsaved note drafts, and confirmed duplicate tuck all survive a hard page refresh.
+3. Clicking +1d Oct 6,+2d Oct 7,  and `+5d Oct 10` updates `T-104` and `T-108` labels and horizon filter counts live.
+
+
+
