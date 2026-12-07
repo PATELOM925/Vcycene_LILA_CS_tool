@@ -461,6 +461,9 @@ export function evaluateTicket(
   const sameCustomerTickets = peerTickets.filter(
     (other) => other.customer.toLowerCase() === ticket.customer.toLowerCase(),
   );
+  const openSameCustomerTickets = sameCustomerTickets.filter(
+    (other) => !isClosedStatus(other),
+  );
   const isRepeatCustomer =
     sameCustomerTickets.length > 0 ||
     ticket.issue.toLowerCase().includes('third time') ||
@@ -476,6 +479,12 @@ export function evaluateTicket(
   const issueCategory = classifyIssue(ticket, carrierDamage, isFirmwareV241Halt);
   const slaState = evaluateSla(ticket, dataDate);
   const policyWindow = evaluatePolicyWindow(ticket, dataDate, carrierDamage);
+  const refundWindowEndDate = ticket.delivered
+    ? addCalendarDays(ticket.delivered, 30)
+    : null;
+  const refundDaysRemaining = ticket.delivered
+    ? 30 - diffCalendarDays(ticket.delivered, dataDate)
+    : null;
   const internalStall = evaluateInternalStall(ticket, dataDate);
 
   // Related tickets: same customer OR shared v2.4.1 halt cluster
@@ -569,8 +578,8 @@ export function evaluateTicket(
       );
       if (isRepeatCustomer) {
         reasons.push(
-          sameCustomerTickets.length > 0
-            ? `Repeat customer escalation (${sameCustomerTickets.length + 1} open tickets)`
+          openSameCustomerTickets.length > 0
+            ? `Repeat customer escalation (${openSameCustomerTickets.length + 1} open tickets)`
             : 'Repeat customer escalation (3rd contact)',
         );
       }
@@ -648,6 +657,8 @@ export function evaluateTicket(
     primaryOwner,
     slaState,
     policyWindow,
+    refundWindowEndDate,
+    refundDaysRemaining,
     internalStall,
     isFirmwareV241Halt,
     isRepeatCustomer,

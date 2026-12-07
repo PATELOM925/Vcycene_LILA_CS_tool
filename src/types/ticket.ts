@@ -3,6 +3,7 @@ export type TicketStatus =
   | 'waiting on us'
   | 'waiting on warehouse'
   | 'waiting on customer'
+  | 'escalated'
   | 'resolved'
   | 'duplicate'
   | (string & {});
@@ -89,6 +90,8 @@ export interface EvaluatedTicket {
   primaryOwner: OwnerBadge;
   slaState: SlaState;
   policyWindow: PolicyWindow;
+  refundWindowEndDate: string | null;
+  refundDaysRemaining: number | null;
   internalStall: InternalStall;
   isFirmwareV241Halt: boolean;
   isRepeatCustomer: boolean;

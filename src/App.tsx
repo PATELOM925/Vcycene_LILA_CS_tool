@@ -1,10 +1,274 @@
+import { useEffect, useMemo, useState } from 'react';
+import sampleCsvRaw from './data/tickets.csv?raw';
+import { parseTicketsCsv } from './lib/csv';
+import { DEFAULT_DATA_DATE, rankTickets } from './lib/policy';
+import {
+  buildCategoryPills,
+  buildHorizonPills,
+  detectDuplicatePairs,
+  getDuplicatePartner,
+  matchesCategoryFilter,
+  matchesHorizonFilter,
+} from './lib/signals';
+import {
+  addTicketNote,
+  applyPersistedState,
+  clearQueueState,
+  createEmptyPersistedState,
+  discardNoteDraft,
+  loadQueueState,
+  markTicketDuplicate,
+  saveQueueState,
+  setNoteDraft,
+  setTicketStatus,
+  unmarkTicketDuplicate,
+  type PersistedQueueState,
+} from './lib/storage';
+import type { EvaluatedTicket, TicketStatus } from './types/ticket';
+import { HeaderBar } from './components/HeaderBar';
+import { OpsRadar, type ActiveFilter } from './components/OpsRadar';
+import { TicketCard } from './components/TicketCard';
+import { TicketDrawer } from './components/TicketDrawer';
+
+const BASE_TICKETS = parseTicketsCsv(sampleCsvRaw);
+
 export default function App() {
+  const [dataDate, setDataDate] = useState<string>(DEFAULT_DATA_DATE);
+  const [persisted, setPersisted] = useState<PersistedQueueState>(() =>
+    loadQueueState(),
+  );
+  const [activeFilter, setActiveFilter] = useState<ActiveFilter>({
+    kind: 'horizon',
+    id: 'all',
+  });
+  const [selectedId, setSelectedId] = useState<string | null>('T-104');
+  const [expandedTucked, setExpandedTucked] = useState<Record<string, boolean>>(
+    {},
+  );
+
+  // Persist every state change immediately to localStorage
+  useEffect(() => {
+    saveQueueState(persisted);
+  }, [persisted]);
+
+  const mergedTickets = useMemo(
+    () => applyPersistedState(BASE_TICKETS, persisted),
+    [persisted],
+  );
+
+  const rankedTickets = useMemo(
+    () => rankTickets(mergedTickets, dataDate),
+    [mergedTickets, dataDate],
+  );
+
+  const duplicatePairs = useMemo(
+    () => detectDuplicatePairs(mergedTickets),
+    [mergedTickets],
+  );
+
+  const horizonPills = useMemo(
+    () => buildHorizonPills(rankedTickets),
+    [rankedTickets],
+  );
+
+  const categoryPills = useMemo(
+    () => buildCategoryPills(rankedTickets, duplicatePairs),
+    [rankedTickets, duplicatePairs],
+  );
+
+  // Map primaryId -> confirmed tucked duplicates
+  const tuckedByPrimary = useMemo(() => {
+    const map = new Map<string, EvaluatedTicket[]>();
+    for (const item of rankedTickets) {
+      const parentId = item.ticket.duplicateOf;
+      if (parentId && item.ticket.status.toLowerCase() === 'duplicate') {
+        const list = map.get(parentId) ?? [];
+        list.push(item);
+        map.set(parentId, list);
+      }
+    }
+    return map;
+  }, [rankedTickets]);
+
+  const filteredTickets = useMemo(() => {
+    const matching = rankedTickets.filter((item) =>
+      activeFilter.kind === 'horizon'
+        ? matchesHorizonFilter(item, activeFilter.id)
+        : matchesCategoryFilter(item, activeFilter.id, duplicatePairs),
+    );
+
+    // Keep tucked duplicates visible directly in the Duplicate Pair view;
+    // otherwise tuck them underneath their primary card.
+    if (
+      activeFilter.kind === 'category' &&
+      activeFilter.id === 'duplicate_pair'
+    ) {
+      return matching;
+    }
+
+    return matching.filter(
+      (item) =>
+        !(
+          item.ticket.duplicateOf &&
+          item.ticket.status.toLowerCase() === 'duplicate'
+        ),
+    );
+  }, [rankedTickets, activeFilter, duplicatePairs]);
+
+  const selectedEvaluated = useMemo(() => {
+    if (!selectedId) return filteredTickets[0] ?? null;
+    return (
+      rankedTickets.find((item) => item.ticket.ticket_id === selectedId) ??
+      filteredTickets[0] ??
+      null
+    );
+  }, [rankedTickets, filteredTickets, selectedId]);
+
+  const originalNote = useMemo(() => {
+    if (!selectedEvaluated) return '';
+    return (
+      BASE_TICKETS.find(
+        (t) => t.ticket_id === selectedEvaluated.ticket.ticket_id,
+      )?.notes ?? ''
+    );
+  }, [selectedEvaluated]);
+
+  const hasLocalChanges =
+    Object.keys(persisted.statusOverrides).length > 0 ||
+    Object.keys(persisted.notes).length > 0 ||
+    Object.keys(persisted.drafts).length > 0 ||
+    Object.keys(persisted.duplicateLinks).length > 0;
+
+  const handleStatusChange = (ticketId: string, status: TicketStatus) => {
+    setPersisted((prev) => setTicketStatus(prev, ticketId, status));
+  };
+
+  const handleDraftChange = (ticketId: string, text: string) => {
+    setPersisted((prev) => setNoteDraft(prev, ticketId, text));
+  };
+
+  const handleSaveNote = (ticketId: string) => {
+    setPersisted((prev) =>
+      addTicketNote(prev, ticketId, prev.drafts[ticketId] ?? ''),
+    );
+  };
+
+  const handleDiscardDraft = (ticketId: string) => {
+    setPersisted((prev) => discardNoteDraft(prev, ticketId));
+  };
+
+  const handleMarkDuplicate = (duplicateId: string, primaryId: string) => {
+    setPersisted((prev) => markTicketDuplicate(prev, duplicateId, primaryId));
+    setSelectedId(primaryId);
+  };
+
+  const handleUnmarkDuplicate = (duplicateId: string) => {
+    setPersisted((prev) => unmarkTicketDuplicate(prev, duplicateId, 'open'));
+  };
+
+  const handleResetDemo = () => {
+    clearQueueState();
+    setPersisted(createEmptyPersistedState());
+    setDataDate(DEFAULT_DATA_DATE);
+    setActiveFilter({ kind: 'horizon', id: 'all' });
+    setExpandedTucked({});
+    setSelectedId('T-104');
+  };
+
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <h1 className="text-xl font-semibold">LILA Support Queue</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        v1 policy engine ready. Queue UI comes in Slice 2.
-      </p>
-    </main>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <HeaderBar
+        dataDate={dataDate}
+        onChangeDate={setDataDate}
+        hasLocalChanges={hasLocalChanges}
+        onResetDemo={handleResetDemo}
+      />
+
+      <OpsRadar
+        horizonPills={horizonPills}
+        categoryPills={categoryPills}
+        activeFilter={activeFilter}
+        onSelectFilter={setActiveFilter}
+      />
+
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-12">
+        {/* Left Pane: Prioritized Queue */}
+        <section className="space-y-3 lg:col-span-7" aria-label="Ticket queue">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Showing <strong className="text-slate-800">{filteredTickets.length}</strong>{' '}
+              {filteredTickets.length === 1 ? 'ticket' : 'tickets'}
+            </span>
+            <span>Ordered by priority · saved locally in this browser</span>
+          </div>
+
+          {filteredTickets.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              No tickets match this filter on {dataDate}.
+            </div>
+          ) : (
+            filteredTickets.map((item) => {
+              const id = item.ticket.ticket_id;
+              const tucked =
+                activeFilter.kind === 'category' &&
+                activeFilter.id === 'duplicate_pair'
+                  ? []
+                  : (tuckedByPrimary.get(id) ?? []);
+              return (
+                <TicketCard
+                  key={id}
+                  evaluated={item}
+                  selected={selectedEvaluated?.ticket.ticket_id === id}
+                  hasDraft={Boolean(persisted.drafts[id])}
+                  isDuplicatePair={
+                    getDuplicatePartner(id, duplicatePairs) !== null
+                  }
+                  tuckedDuplicates={tucked}
+                  showTucked={Boolean(expandedTucked[id])}
+                  onToggleTucked={() =>
+                    setExpandedTucked((prev) => ({ ...prev, [id]: !prev[id] }))
+                  }
+                  onSelect={setSelectedId}
+                  selectedTicketId={selectedEvaluated?.ticket.ticket_id ?? null}
+                />
+              );
+            })
+          )}
+        </section>
+
+        {/* Right Pane: Ticket Drawer */}
+        <section className="lg:col-span-5" aria-label="Ticket detail drawer">
+          <TicketDrawer
+            evaluated={selectedEvaluated}
+            originalNote={originalNote}
+            savedNotes={
+              selectedEvaluated
+                ? (persisted.notes[selectedEvaluated.ticket.ticket_id] ?? [])
+                : []
+            }
+            draftText={
+              selectedEvaluated
+                ? (persisted.drafts[selectedEvaluated.ticket.ticket_id] ?? '')
+                : ''
+            }
+            duplicatePartner={
+              selectedEvaluated
+                ? getDuplicatePartner(
+                    selectedEvaluated.ticket.ticket_id,
+                    duplicatePairs,
+                  )
+                : null
+            }
+            onSelectTicket={setSelectedId}
+            onChangeStatus={handleStatusChange}
+            onChangeDraft={handleDraftChange}
+            onSaveNote={handleSaveNote}
+            onDiscardDraft={handleDiscardDraft}
+            onMarkDuplicate={handleMarkDuplicate}
+            onUnmarkDuplicate={handleUnmarkDuplicate}
+          />
+        </section>
+      </main>
+    </div>
   );
 }

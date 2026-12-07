@@ -192,4 +192,40 @@ describe('LILA deterministic policy engine (src/lib/policy.ts)', () => {
     expect(stallFromNotes.internalStall.sinceDate).toBe('2026-09-28');
     expect(stallFromNotes.internalStall.elapsedCalendarDays).toBe(7);
   });
+
+  it('excludes closed/duplicate peers from open ticket count on T-101', () => {
+    const queueWithDuplicate = SAMPLE_TICKETS.map((t) =>
+      t.ticket_id === 'T-109'
+        ? { ...t, status: 'duplicate' as const, duplicateOf: 'T-101' }
+        : t,
+    );
+    const t101 = evaluateTicket(byId('T-101'), DEFAULT_DATA_DATE, queueWithDuplicate);
+    expect(t101.reasons.join(' ')).not.toMatch(/2 open tickets/i);
+    expect(t101.reasons.join(' ')).toMatch(/3rd contact/i);
+    expect(t101.relatedTicketIds).toContain('T-109');
+  });
+
+  it('exposes refundWindowEndDate and refundDaysRemaining on non-refund tickets like T-102 and T-103', () => {
+    const t102 = evaluateTicket(byId('T-102'), DEFAULT_DATA_DATE, SAMPLE_TICKETS);
+    expect(t102.issueCategory).toBe('Firmware v2.4.1');
+    expect(t102.policyWindow.type).toBe('none');
+    expect(t102.refundWindowEndDate).toBe('2026-10-12');
+    expect(t102.refundDaysRemaining).toBe(7);
+
+    const t103 = evaluateTicket(byId('T-103'), DEFAULT_DATA_DATE, SAMPLE_TICKETS);
+    expect(t103.issueCategory).toBe('Firmware v2.4.1');
+    expect(t103.policyWindow.type).toBe('none');
+    expect(t103.refundWindowEndDate).toBe('2026-10-20');
+    expect(t103.refundDaysRemaining).toBe(15);
+  });
+
+  it('supports explicit escalated TicketStatus without demoting to P3', () => {
+    const escalated = evaluateTicket(
+      { ...byId('T-101'), status: 'escalated' },
+      DEFAULT_DATA_DATE,
+      SAMPLE_TICKETS,
+    );
+    expect(escalated.tier).toBe('P0 · Act Now');
+    expect(escalated.slaState.status).not.toBe('closed');
+  });
 });
