@@ -100,8 +100,11 @@ export function clearQueueState(
 }
 
 /**
- * Merges persisted status edits, duplicate links, and added notes onto the
- * canonical CSV tickets without mutating the baseline array.
+ * Merges persisted status edits and duplicate links onto the canonical CSV tickets
+ * without mutating the baseline array.
+ *
+ * Original CSV `ticket.notes` stays strictly immutable so user-written notes
+ * never trigger or corrupt policy keyword rules; user notes stay in `state.notes`.
  */
 export function applyPersistedState(
   baseTickets: Ticket[],
@@ -111,20 +114,11 @@ export function applyPersistedState(
     const id = ticket.ticket_id;
     const status = state.statusOverrides[id] ?? ticket.status;
     const duplicateOf = state.duplicateLinks[id] ?? ticket.duplicateOf;
-    const addedNotes = state.notes[id] ?? [];
-
-    const combinedNotes = [
-      ticket.notes,
-      ...addedNotes.map((n) => n.text),
-    ]
-      .filter((s) => s.trim().length > 0)
-      .join(' | ');
 
     return {
       ...ticket,
       status,
       duplicateOf,
-      notes: combinedNotes,
     };
   });
 }

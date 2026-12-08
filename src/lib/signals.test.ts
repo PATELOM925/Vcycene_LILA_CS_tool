@@ -59,10 +59,43 @@ describe('Ops Radar signals & duplicate detection (src/lib/signals.ts)', () => {
         .map((e) => e.ticket.ticket_id);
 
     expect(idsFor('all')).toHaveLength(12);
+    expect(idsFor('overdue_stalled')).toEqual([
+      'T-104',
+      'T-109',
+      'T-108',
+      'T-110',
+      'T-105',
+      'T-102',
+      'T-112',
+    ]);
     expect(idsFor('tomorrow_1d')).toEqual(['T-104']);
     expect(idsFor('next_5d')).toEqual(['T-104', 'T-108']);
     expect(idsFor('next_10d')).toEqual(['T-104', 'T-108', 'T-102']);
     expect(idsFor('next_10d')).not.toContain('T-111');
+  });
+
+  it('excludes duplicate and resolved tickets from active category filters', () => {
+    const withClosed = SAMPLE_TICKETS.map((t) => {
+      if (t.ticket_id === 'T-109') {
+        return { ...t, status: 'duplicate' as const, duplicateOf: 'T-101' };
+      }
+      if (t.ticket_id === 'T-111') {
+        return { ...t, status: 'resolved' as const };
+      }
+      return t;
+    });
+    const ranked = rankTickets(withClosed, DEFAULT_DATA_DATE);
+    const pairs = detectDuplicatePairs(withClosed);
+
+    const catIds = (cat: Parameters<typeof matchesCategoryFilter>[1]) =>
+      ranked
+        .filter((e) => matchesCategoryFilter(e, cat, pairs))
+        .map((e) => e.ticket.ticket_id);
+
+    expect(catIds('firmware_wei')).toEqual(['T-101', 'T-102', 'T-103']);
+    expect(catIds('needs_manager')).toEqual(['T-101']);
+    expect(catIds('duplicate_pair')).toEqual(['T-101', 'T-109']);
+    expect(catIds('resolved')).toEqual(['T-111']);
   });
 
   it('updates T-104/T-108 labels and horizon counts live across date steps (Oct 6, Oct 7, Oct 10)', () => {

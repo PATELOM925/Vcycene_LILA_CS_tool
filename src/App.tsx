@@ -33,6 +33,7 @@ import { TicketCard } from './components/TicketCard';
 import { TicketDrawer } from './components/TicketDrawer';
 
 const BASE_TICKETS = parseTicketsCsv(sampleCsvRaw);
+const THEME_STORAGE_KEY = 'lila_theme_v1';
 
 export default function App() {
   const [dataDate, setDataDate] = useState<string>(DEFAULT_DATA_DATE);
@@ -47,11 +48,26 @@ export default function App() {
   const [expandedTucked, setExpandedTucked] = useState<Record<string, boolean>>(
     {},
   );
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+  });
 
-  // Persist every state change immediately to localStorage
   useEffect(() => {
     saveQueueState(persisted);
   }, [persisted]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(
+        THEME_STORAGE_KEY,
+        darkMode ? 'dark' : 'light',
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [darkMode]);
 
   const mergedTickets = useMemo(
     () => applyPersistedState(BASE_TICKETS, persisted),
@@ -77,6 +93,21 @@ export default function App() {
     () => buildCategoryPills(rankedTickets, duplicatePairs),
     [rankedTickets, duplicatePairs],
   );
+
+  // Active vs duplicate vs resolved summary counts
+  const { activeCount, duplicateCount, resolvedCount } = useMemo(() => {
+    let active = 0;
+    let duplicate = 0;
+    let resolved = 0;
+    for (const item of rankedTickets) {
+      const s = item.ticket.status.toLowerCase();
+      if (s === 'resolved') resolved++;
+      else if (s === 'duplicate' || Boolean(item.ticket.duplicateOf))
+        duplicate++;
+      else active++;
+    }
+    return { activeCount: active, duplicateCount: duplicate, resolvedCount: resolved };
+  }, [rankedTickets]);
 
   // Map primaryId -> confirmed tucked duplicates
   const tuckedByPrimary = useMemo(() => {
@@ -135,16 +166,37 @@ export default function App() {
     );
   }, [selectedEvaluated]);
 
+  const selectedDuplicatePartner = useMemo(() => {
+    if (!selectedEvaluated) return null;
+    return getDuplicatePartner(
+      selectedEvaluated.ticket.ticket_id,
+      duplicatePairs,
+    );
+  }, [selectedEvaluated, duplicatePairs]);
+
+  const isPartnerMarkedDuplicate = useMemo(() => {
+    if (!selectedDuplicatePartner) return false;
+    const partnerTicket = mergedTickets.find(
+      (t) => t.ticket_id === selectedDuplicatePartner.partnerId,
+    );
+    return Boolean(
+      partnerTicket &&
+        partnerTicket.status.toLowerCase() === 'duplicate' &&
+        partnerTicket.duplicateOf,
+    );
+  }, [selectedDuplicatePartner, mergedTickets]);
+
   const hasLocalChanges =
     Object.keys(persisted.statusOverrides).length > 0 ||
     Object.keys(persisted.notes).length > 0 ||
     Object.keys(persisted.drafts).length > 0 ||
     Object.keys(persisted.duplicateLinks).length > 0;
 
+  // Selecting 'duplicate' on EITHER side of a pair links cleanly to its partner
   const handleStatusChange = (ticketId: string, status: TicketStatus) => {
     if (status.toLowerCase() === 'duplicate') {
       const partner = getDuplicatePartner(ticketId, duplicatePairs);
-      if (partner && partner.role === 'candidate') {
+      if (partner) {
         setPersisted((prev) =>
           markTicketDuplicate(prev, ticketId, partner.partnerId),
         );
@@ -199,12 +251,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#f7f7f4] text-stone-900 transition-colors dark:bg-[#111512] dark:text-stone-100">
       <HeaderBar
         dataDate={dataDate}
         onChangeDate={setDataDate}
         hasLocalChanges={hasLocalChanges}
         onResetDemo={handleResetDemo}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((d) => !d)}
       />
 
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-12">
@@ -214,13 +268,15 @@ export default function App() {
             horizonPills={horizonPills}
             categoryPills={categoryPills}
             activeFilter={activeFilter}
+            activeCount={activeCount}
+            duplicateCount={duplicateCount}
+            resolvedCount={resolvedCount}
             visibleCount={filteredTickets.length}
-            totalCount={rankedTickets.length}
             onSelectFilter={setActiveFilter}
           />
 
           {filteredTickets.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500 dark:border-[#2c3830] dark:bg-[#181e1a] dark:text-stone-400">
               No tickets match this filter on {dataDate}.
             </div>
           ) : (
@@ -273,14 +329,8 @@ export default function App() {
                 ? (persisted.drafts[selectedEvaluated.ticket.ticket_id] ?? '')
                 : ''
             }
-            duplicatePartner={
-              selectedEvaluated
-                ? getDuplicatePartner(
-                    selectedEvaluated.ticket.ticket_id,
-                    duplicatePairs,
-                  )
-                : null
-            }
+            duplicatePartner={selectedDuplicatePartner}
+            isPartnerMarkedDuplicate={isPartnerMarkedDuplicate}
             onSelectTicket={setSelectedId}
             onChangeStatus={handleStatusChange}
             onChangeDraft={handleDraftChange}

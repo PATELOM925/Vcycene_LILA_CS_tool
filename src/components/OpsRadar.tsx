@@ -13,8 +13,10 @@ interface OpsRadarProps {
   horizonPills: RadarPill<HorizonFilterId>[];
   categoryPills: RadarPill<CategoryFilterId>[];
   activeFilter: ActiveFilter;
+  activeCount: number;
+  duplicateCount: number;
+  resolvedCount: number;
   visibleCount: number;
-  totalCount: number;
   onSelectFilter: (filter: ActiveFilter) => void;
 }
 
@@ -22,8 +24,10 @@ export function OpsRadar({
   horizonPills,
   categoryPills,
   activeFilter,
+  activeCount,
+  duplicateCount,
+  resolvedCount,
   visibleCount,
-  totalCount,
   onSelectFilter,
 }: OpsRadarProps) {
   const [open, setOpen] = useState(false);
@@ -64,6 +68,10 @@ export function OpsRadar({
     onSelectFilter({ kind: 'horizon', id: 'all' });
   };
 
+  const summaryParts = [`${activeCount} active`];
+  if (duplicateCount > 0) summaryParts.push(`${duplicateCount} duplicate`);
+  if (resolvedCount > 0) summaryParts.push(`${resolvedCount} resolved`);
+
   return (
     <div className="relative flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2" ref={popoverRef}>
@@ -74,8 +82,8 @@ export function OpsRadar({
           onClick={() => setOpen((v) => !v)}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
             open || isFiltered
-              ? 'border-slate-900 bg-slate-900 text-white'
-              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+              ? 'border-[#1f5a3b] bg-[#1f5a3b] text-white dark:border-emerald-600 dark:bg-emerald-600'
+              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-[#2c3830] dark:bg-[#1a211d] dark:text-stone-200 dark:hover:bg-[#232d27]'
           }`}
         >
           <span>Filter</span>
@@ -88,7 +96,7 @@ export function OpsRadar({
 
         {/* Show removable active-filter chip ONLY when a filter is applied */}
         {isFiltered && activePill && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-800">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
             <span>
               {activePill.label} ({activePill.count})
             </span>
@@ -96,7 +104,7 @@ export function OpsRadar({
               type="button"
               onClick={clearFilter}
               aria-label={`Remove ${activePill.label} filter`}
-              className="rounded-full px-1 text-indigo-600 hover:bg-indigo-200/70 hover:text-indigo-900"
+              className="rounded-full px-1 text-emerald-700 hover:bg-emerald-200/70 hover:text-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-800/60"
             >
               ×
             </button>
@@ -108,11 +116,11 @@ export function OpsRadar({
           <div
             role="dialog"
             aria-label="Filter queue"
-            className="absolute top-full left-0 z-30 mt-1.5 w-[min(92vw,34rem)] rounded-xl border border-slate-200 bg-white p-3.5 shadow-lg"
+            className="absolute top-full left-0 z-30 mt-1.5 w-[min(92vw,34rem)] rounded-xl border border-stone-200 bg-white p-3.5 shadow-lg dark:border-[#2c3830] dark:bg-[#181e1a]"
           >
             <div className="space-y-3">
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-stone-400 uppercase dark:text-stone-500">
                   Deadline Horizons
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -130,8 +138,8 @@ export function OpsRadar({
                         }}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                           isActive
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                            ? 'border-[#1f5a3b] bg-[#1f5a3b] text-white dark:border-emerald-600 dark:bg-emerald-600'
+                            : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-[#2c3830] dark:bg-[#1f2722] dark:text-stone-200 dark:hover:bg-[#28332c]'
                         }`}
                       >
                         <span>{pill.label}</span>
@@ -139,7 +147,7 @@ export function OpsRadar({
                           className={`rounded-full px-1.5 text-[11px] ${
                             isActive
                               ? 'bg-white/20 text-white'
-                              : 'bg-slate-100 text-slate-600'
+                              : 'bg-stone-100 text-stone-600 dark:bg-[#141a16] dark:text-stone-300'
                           }`}
                         >
                           {pill.count}
@@ -150,8 +158,8 @@ export function OpsRadar({
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-2.5">
-                <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+              <div className="border-t border-stone-100 pt-2.5 dark:border-[#263029]">
+                <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-stone-400 uppercase dark:text-stone-500">
                   Categories & Owners
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -169,8 +177,8 @@ export function OpsRadar({
                         }}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                           isActive
-                            ? 'border-indigo-700 bg-indigo-700 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+                            ? 'border-[#1f5a3b] bg-[#1f5a3b] text-white dark:border-emerald-600 dark:bg-emerald-600'
+                            : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-stone-100 dark:border-[#2c3830] dark:bg-[#1f2722] dark:text-stone-200 dark:hover:bg-[#28332c]'
                         }`}
                       >
                         <span>{pill.label}</span>
@@ -178,7 +186,7 @@ export function OpsRadar({
                           className={`rounded-full px-1.5 text-[11px] ${
                             isActive
                               ? 'bg-white/20 text-white'
-                              : 'bg-white text-slate-600'
+                              : 'bg-white text-stone-600 dark:bg-[#141a16] dark:text-stone-300'
                           }`}
                         >
                           {pill.count}
@@ -193,13 +201,16 @@ export function OpsRadar({
         )}
       </div>
 
-      <span className="text-xs text-slate-500">
-        {visibleCount} of {totalCount} tickets
+      <span className="text-xs text-stone-500 dark:text-stone-400">
+        {isFiltered ? `${visibleCount} shown · ` : ''}
+        {summaryParts.join(' · ')}
       </span>
 
       {/* Compact 1-line context only when a specific filter is active */}
       {isFiltered && activePill && (
-        <p className="w-full text-xs text-slate-600">{activePill.context}</p>
+        <p className="w-full text-xs text-stone-600 dark:text-stone-400">
+          {activePill.context}
+        </p>
       )}
     </div>
   );

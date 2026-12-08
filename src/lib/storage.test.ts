@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sampleCsvRaw from '../data/tickets.csv?raw';
 import { parseTicketsCsv } from './csv';
+import { DEFAULT_DATA_DATE, evaluateTicket } from './policy';
 import {
   STORAGE_KEY,
   addTicketNote,
@@ -63,7 +64,8 @@ describe('Browser persistence & draft recovery (src/lib/storage.ts)', () => {
     const merged = applyPersistedState(SAMPLE_TICKETS, reloaded);
     const t104 = merged.find((t) => t.ticket_id === 'T-104')!;
     expect(t104.status).toBe('escalated');
-    expect(t104.notes).toContain('Filed UPS claim #9912');
+    // Original CSV note stays immutable; user-added notes stay in reloaded.notes
+    expect(t104.notes).toBe('Carrier claim not filed yet.');
 
     // Discarding draft removes it cleanly
     const afterDiscard = discardNoteDraft(reloaded, 'T-108');
@@ -87,7 +89,7 @@ describe('Browser persistence & draft recovery (src/lib/storage.ts)', () => {
     const t109 = merged.find((t) => t.ticket_id === 'T-109')!;
     expect(t109.status).toBe('duplicate');
     expect(t109.duplicateOf).toBe('T-101');
-    expect(t109.notes).toContain('Marked as duplicate of T-101.');
+    expect(reloaded.notes['T-109'][0].text).toContain('Marked as duplicate of T-101.');
 
     const unmarked = unmarkTicketDuplicate(reloaded, 'T-109');
     const mergedAfterUnmark = applyPersistedState(SAMPLE_TICKETS, unmarked);
@@ -130,14 +132,22 @@ describe('Browser persistence & draft recovery (src/lib/storage.ts)', () => {
 
     const mergedAfterEdit = applyPersistedState(SAMPLE_TICKETS, state);
     const t104Edited = mergedAfterEdit.find((t) => t.ticket_id === 'T-104')!;
-    expect(t104Edited.notes).toContain('Carrier claim not filed yet.');
-    expect(t104Edited.notes).toContain('Updated UPS claim #9912');
+    expect(t104Edited.notes).toBe('Carrier claim not filed yet.');
 
     state = deleteTicketNote(state, 'T-104', noteId);
     expect(state.notes['T-104']).toBeUndefined();
 
-    const mergedAfterDelete = applyPersistedState(SAMPLE_TICKETS, state);
-    const t104AfterDelete = mergedAfterDelete.find((t) => t.ticket_id === 'T-104')!;
-    expect(t104AfterDelete.notes).toBe('Carrier claim not filed yet.');
+    // User notes containing policy keywords (e.g. "not asking for refund") must NOT corrupt policy evaluation
+    const withKeywordNote = addTicketNote(
+      createEmptyPersistedState(),
+      'T-106',
+      'Customer confirmed they are NOT asking for a refund and box is not crushed.',
+      '2026-10-05T11:00:00.000Z',
+    );
+    const mergedWithKeyword = applyPersistedState(SAMPLE_TICKETS, withKeywordNote);
+    const t106 = mergedWithKeyword.find((t) => t.ticket_id === 'T-106')!;
+    const evaluated = evaluateTicket(t106, DEFAULT_DATA_DATE, mergedWithKeyword);
+    expect(evaluated.issueCategory).toBe('Setup / Onboarding');
+    expect(evaluated.policyWindow.type).toBe('none');
   });
 });

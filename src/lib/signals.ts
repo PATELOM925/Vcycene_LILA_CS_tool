@@ -20,7 +20,7 @@ export interface FirmwareClusterSignal {
 
 export type HorizonFilterId =
   | 'all'
-  | 'overdue_today'
+  | 'overdue_stalled'
   | 'tomorrow_1d'
   | 'next_2d'
   | 'next_5d'
@@ -106,7 +106,9 @@ export function getDuplicatePartner(
 export function detectFirmwareCluster(
   evaluated: EvaluatedTicket[],
 ): FirmwareClusterSignal {
-  const haltTickets = evaluated.filter((e) => e.isFirmwareV241Halt);
+  const haltTickets = evaluated.filter(
+    (e) => e.isFirmwareV241Halt && e.tier !== 'P3 · Low',
+  );
   const atRiskRefundTickets = haltTickets
     .filter(
       (e) =>
@@ -172,12 +174,11 @@ export function matchesHorizonFilter(
   const days = getHorizonDaysRemaining(e);
 
   switch (horizon) {
-    case 'overdue_today':
+    case 'overdue_stalled':
       return (
         e.slaState.status === 'overdue' ||
-        e.slaState.status === 'due_today' ||
         e.internalStall.active ||
-        (days !== null && days <= 0)
+        (days !== null && days < 0)
       );
     case 'tomorrow_1d':
       return days !== null && days >= 0 && days <= 1;
@@ -196,16 +197,17 @@ export function matchesCategoryFilter(
   pairs: DuplicatePair[],
 ): boolean {
   const statusLower = e.ticket.status.toLowerCase();
+  const isClosed = e.tier === 'P3 · Low';
 
   switch (category) {
     case 'urgent_today':
-      return e.tier === 'P0 · Act Now' || e.tier === 'P1 · High';
+      return !isClosed && (e.tier === 'P0 · Act Now' || e.tier === 'P1 · High');
     case 'firmware_wei':
-      return e.owners.includes('Firmware / Wei');
+      return !isClosed && e.owners.includes('Firmware / Wei');
     case 'warehouse_stalls':
-      return e.owners.includes('Warehouse') || e.internalStall.active;
+      return !isClosed && (e.owners.includes('Warehouse') || e.internalStall.active);
     case 'needs_manager':
-      return e.owners.includes('Needs Manager');
+      return !isClosed && e.owners.includes('Needs Manager');
     case 'duplicate_pair':
       return (
         statusLower === 'duplicate' ||
@@ -231,10 +233,11 @@ export function buildHorizonPills(
       context: 'Showing full Monday queue ordered by policy priority.',
     },
     {
-      id: 'overdue_today',
-      label: 'Overdue / Today',
-      count: count('overdue_today'),
-      context: 'Tickets overdue on 1-biz-day SLA, due today, or stalled internally.',
+      id: 'overdue_stalled',
+      label: 'Overdue / Stalled',
+      count: count('overdue_stalled'),
+      context:
+        'Strictly breached work: SLA overdue, internal stalls, or expired policy windows.',
     },
     {
       id: 'tomorrow_1d',
