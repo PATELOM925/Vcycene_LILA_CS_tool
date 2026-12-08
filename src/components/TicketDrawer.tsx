@@ -103,6 +103,14 @@ export function TicketDrawer({
     : `${issueCategory} · v${ticket.firmware}`;
 
   const handoffAudience = getHandoffAudienceForTicket(evaluated);
+  const handoffLabel =
+    handoffAudience === 'needs_manager'
+      ? 'Copy Manager handoff'
+      : handoffAudience === 'firmware_wei'
+        ? 'Copy Wei handoff'
+        : handoffAudience === 'warehouse_stalls'
+          ? 'Copy Warehouse handoff'
+          : '';
 
   // Deduplicate reasons against the structured Policy Breakdown rows
   const shownValues = [
@@ -145,7 +153,8 @@ export function TicketDrawer({
           {handoffAudience && (
             <CopyHandoffButton
               getText={() => getHandoffText(handoffAudience)}
-              ariaLabel={`Copy handoff for ${ticket.ticket_id}`}
+              ariaLabel={handoffLabel}
+              tooltip={`${handoffLabel} with notes`}
             />
           )}
           <span className="rounded-full bg-[#1f5a3b] px-2.5 py-0.5 text-xs font-semibold text-white dark:bg-emerald-600">

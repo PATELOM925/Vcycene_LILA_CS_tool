@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 interface CopyHandoffButtonProps {
   getText: () => string;
   ariaLabel?: string;
+  tooltip?: string;
 }
 
 export function CopyHandoffButton({
   getText,
   ariaLabel = 'Copy team handoff',
+  tooltip = 'Copy live team handoff with notes',
 }: CopyHandoffButtonProps) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -95,9 +97,9 @@ export function CopyHandoffButton({
         </button>
         <span
           role="tooltip"
-          className="pointer-events-none absolute top-full right-0 z-40 mt-1.5 w-max rounded-md border border-stone-200 bg-stone-900 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 dark:border-[#323e36] dark:bg-[#0d110e]"
+          className="pointer-events-none absolute top-full right-0 z-50 mt-1.5 w-max rounded-md border border-stone-200 bg-stone-900 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 dark:border-[#323e36] dark:bg-[#0d110e]"
         >
-          Copy live team handoff with notes
+          {tooltip}
         </span>
       </span>
     </span>

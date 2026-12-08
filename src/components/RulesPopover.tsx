@@ -42,7 +42,7 @@ export function RulesPopover() {
         <div
           role="dialog"
           aria-label="House rules and legend"
-          className="absolute top-full right-0 z-40 mt-1.5 w-[min(92vw,28rem)] space-y-3 rounded-xl border border-stone-200 bg-white p-4 text-xs shadow-xl dark:border-[#2c3830] dark:bg-[#181e1a]"
+          className="fixed inset-x-3 top-24 z-50 space-y-3 rounded-xl border border-stone-200 bg-white p-4 text-xs shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[28rem] dark:border-[#2c3830] dark:bg-[#181e1a]"
         >
           <div>
             <p className="mb-1.5 text-[10px] font-bold tracking-wider text-stone-400 uppercase dark:text-stone-500">

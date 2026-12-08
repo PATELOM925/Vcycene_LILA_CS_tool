@@ -37,6 +37,17 @@ export function OpsRadar({
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
+  const handoffLabelFor = (audience: HandoffAudience): string => {
+    switch (audience) {
+      case 'firmware_wei':
+        return 'Copy Wei handoff';
+      case 'warehouse_stalls':
+        return 'Copy Warehouse handoff';
+      case 'needs_manager':
+        return 'Copy Manager handoff';
+    }
+  };
+
   const isFiltered =
     !(activeFilter.kind === 'horizon' && activeFilter.id === 'all');
 
@@ -77,7 +88,7 @@ export function OpsRadar({
   if (resolvedCount > 0) summaryParts.push(`${resolvedCount} resolved`);
 
   return (
-    <div className="relative flex flex-wrap items-center justify-between gap-2">
+    <div className="relative z-30 flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2" ref={popoverRef}>
         <button
           type="button"
@@ -222,7 +233,8 @@ export function OpsRadar({
                 getText={() =>
                   getHandoffText(activeFilter.id as HandoffAudience)
                 }
-                ariaLabel={`Copy ${activePill.label} handoff`}
+                ariaLabel={handoffLabelFor(activeFilter.id as HandoffAudience)}
+                tooltip={`${handoffLabelFor(activeFilter.id as HandoffAudience)} with notes`}
               />
             )}
         </div>

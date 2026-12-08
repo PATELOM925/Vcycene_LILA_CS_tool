@@ -35,9 +35,9 @@ export function HeaderBar({
   const formattedClock = `${formatShortDate(dataDate, true)}, ${dataDate.slice(0, 4)}`;
 
   return (
-    <header className="border-b border-stone-200 bg-white/95 backdrop-blur-xs dark:border-[#263029] dark:bg-[#161c18]/95">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2.5">
+    <header className="relative z-40 border-b border-stone-200 bg-white/95 backdrop-blur-xs dark:border-[#263029] dark:bg-[#161c18]/95">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <span
               className="inline-block h-2.5 w-2.5 rounded-full bg-[#246b45] ring-2 ring-emerald-500/25 dark:bg-emerald-400"
@@ -60,7 +60,7 @@ export function HeaderBar({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div
             className="inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5 dark:border-[#2c3830] dark:bg-[#1e2621]"
             role="group"
