@@ -1,0 +1,137 @@
+\documentclass[10.5pt,letterpaper]{article}
+
+\usepackage[top=0.72in, bottom=0.72in, left=0.82in, right=0.82in]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage[hidelinks, colorlinks=true, urlcolor=linkgreen]{hyperref}
+
+\setmainfont{Helvetica Neue}[
+  UprightFont = *,
+  BoldFont = * Medium,
+  ItalicFont = * Italic
+]
+\setmonofont{Menlo}[Scale=0.88]
+
+\definecolor{ink}{HTML}{1C1917}
+\definecolor{muted}{HTML}{57534E}
+\definecolor{rulegray}{HTML}{E5E5E5}
+\definecolor{linkgreen}{HTML}{1F5A3B}
+
+\color{ink}
+\pagestyle{empty}
+\raggedright
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\titleformat{\section}
+  {\large\bfseries\color{ink}}
+  {}{0pt}{}
+  [\vspace{2pt}{\color{rulegray}\hrule height 0.6pt}\vspace{3pt}]
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{ink}}
+  {}{0pt}{}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=2pt}
+\setlist[enumerate]{leftmargin=1.4em, itemsep=2pt, topsep=2pt}
+
+\begin{document}
+
+{\LARGE\bfseries VCycene Mini-Project: Run the Monday Queue}\\[4pt]
+{\color{muted} Om Patel \quad\textbar\quad Scenario Date: Monday, October 5, 2026}
+
+\vspace{6pt}
+{\color{rulegray}\hrule height 0.8pt}
+\vspace{6pt}
+
+\textbf{Links}
+\begin{itemize}
+  \item \textbf{Live tool:} \href{https://vcycene-lila-cs-tool.iampatelom.workers.dev/}{LILA Monday Queue (Cloudflare Workers)}
+  \item \textbf{Repository:} \href{https://github.com/PATELOM925/Vcycene_LILA_CS_tool}{GitHub repository (runs locally in under 5 minutes)}
+  \item \textbf{Voice recording:} \href{https://drive.google.com/file/d/1OetI6_zqAPBrye6VZfY--rCTDzf8SSPy/view?usp=sharing}{Maya Okafor call recording (Google Drive)}
+  \item \textbf{Build history:} \href{https://github.com/PATELOM925/Vcycene_LILA_CS_tool/commits/main}{GitHub commit history (specs, reviews, screenshots)}
+\end{itemize}
+
+\section{Part 1: Build Notes}
+
+\textbf{Tools used:} I use T3 Code with Antigravity and Codex subscriptions. Here, I built the whole application with Luna 6 (code review) and Neon 4, discussed the take-home assignment, architecture, and tech stack, and deployed it over Cloudflare Workers.
+
+\textbf{What AI got wrong and how I caught it:} Early in the session while testing, I caught two logic bugs. First, user-written notes were appended into \texttt{ticket.notes} before keyword classification to determine which category a ticket belongs to: typing ``not a refund'' on T-106 would silently reclassify it as a refund ticket. Second, in the initial Rule 2 check, AI used \texttt{DATA\_DATE - delivered}, which wrongly flagged Grace's already-returned T-105 as expired instead of checking the request date (\texttt{opened - delivered <= 30}). I isolated operator notes from immutable CSV notes, fixed the request-date clock, and locked both through tests (Vitest).
+
+\textbf{What I'd build next:} Replace browser \texttt{localStorage} with Cloudflare D1/Postgres for shared multi-agent state and audit logs, wire Shopify/warehouse webhooks so warehouse arrival scans automatically clear Rule 4 holds, and integrate LLMs with the deterministic policy engine to draft quick replies.
+
+\section{Part 2: The Customer (Maya Okafor, T-101 / T-109)}
+
+\textbf{Voice recording:} \href{https://drive.google.com/file/d/1OetI6_zqAPBrye6VZfY--rCTDzf8SSPy/view?usp=sharing}{Listen on Google Drive}
+
+\textbf{Written reply:}
+
+Hi Maya,
+
+I apologize for how we handled this. Closing your first two tickets with ``restart the unit'' and missing your Sep 30 follow-up wasn't good enough. I've combined your two open tickets (T-101 and T-109) so you won't have to repeat yourself.
+
+I've flagged the v2.4.1 mid-cycle stop issue to our firmware engineer today. Under our policy, refunds cover 30 days from delivery (Aug 25), and warranty covers repair or replacement after that, so I can't approve a refund exception myself.
+
+Here are your two options:
+\begin{enumerate}
+  \item I can start a warranty replacement today.
+  \item I've escalated your refund request to my manager and will share their decision by tomorrow, Tuesday Oct 6.
+\end{enumerate}
+
+Let me know if you'd like the replacement started while we wait.
+
+Best,\\
+Om
+
+\newpage
+
+\section{Part 3: The Team}
+
+\subsection{1. To Wei (Firmware Engineer)}
+
+Hi Wei,
+
+Quick heads up, we've 3 separate v2.4.1 units halting mid-cycle across CA \& US batches (restarting didn't fix T-101):
+\begin{itemize}
+  \item T-101 (CA, del. Aug 25): stops halfway post-update
+  \item T-102 (US, del. Sep 12): pauses mid-cycle + blinking amber
+  \item T-103 (CA, del. Sep 20): stops after $\sim$1 hr post-update
+\end{itemize}
+
+Contrast: T-112 (v2.4.0) blinks amber but runs normally and T-106 (v2.4.1) was Wi-Fi setup only.
+
+Two quick questions to update customers today:
+\begin{enumerate}
+  \item Known v2.4.1 regression?
+  \item Hotfix/rollback ETA before T-102's Oct 12 refund cutoff, or should we prep warranty replacements?
+\end{enumerate}
+
+\vspace{10pt}
+{\color{rulegray}\hrule height 0.6pt}
+\vspace{4pt}
+
+\subsection{2. To Manager (End of Monday, Oct 5)}
+
+EOD update (Mon Oct 5):
+
+\textbf{Done:}
+\begin{itemize}
+  \item Filed Tom's T-104 carrier claim ahead of tomorrow's 14d cutoff.
+  \item Sent Andre's T-108 return label (window closes Oct 10).
+  \item Merged Maya's duplicate (T-101/T-109), replied, and answered all remaining SLA tickets (T-102, T-103, T-106, T-107, T-111 sales lead, T-112).
+\end{itemize}
+
+\textbf{Blocked:}
+\begin{itemize}
+  \item \textbf{Wei (Firmware):} Confirming v2.4.1 halt across 3 units (T-101, T-102 Oct 12 refund risk, T-103).
+  \item \textbf{Warehouse:} Confirming Grace's T-105 receipt (arrived Sep 26) and allocating Hannah's T-110 replacement (9d overdue).
+\end{itemize}
+
+\textbf{Decision needed by tomorrow (Oct 6):} Approve a one-time refund exception for Maya (T-101, Day 34, two prior ``restart'' closures, v2.4.1 halt), or hold warranty replacement only?
+
+\end{document}

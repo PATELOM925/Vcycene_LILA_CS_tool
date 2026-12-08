@@ -1,6 +1,9 @@
 # LILA Monday Queue
 
-**Live Demo:** https://vcycene-lila-cs-tool.iampatelom.workers.dev/
+- **Live Demo:** https://vcycene-lila-cs-tool.iampatelom.workers.dev/
+- **Submission Document (PDF):** [VCycene_LILA_Submission_Om_Patel.pdf](./docs/VCycene_LILA_Submission_Om_Patel.pdf) (LaTeX source: [submission.tex](./docs/submission.tex))
+- **Part 2 Voice Recording (Maya Call):** [Maya_Okafor_Voice_Reply_Om_Patel.mp3](./docs/audio/Maya_Okafor_Voice_Reply_Om_Patel.mp3) · [Listen on Google Drive](https://drive.google.com/file/d/1OetI6_zqAPBrye6VZfY--rCTDzf8SSPy/view?usp=sharing)
+- **Build History:** [GitHub commit history](https://github.com/PATELOM925/Vcycene_LILA_CS_tool/commits/main)
 
 Internal customer operations queue tool for LILA (VCycene take-home exercise), built with **Vite + React + TypeScript + Tailwind CSS + Vitest** using an SDS (**Simple, Direct, Short**) design.
 
