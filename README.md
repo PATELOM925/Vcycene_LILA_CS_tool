@@ -1,5 +1,7 @@
 # LILA Monday Queue
 
+**Live Demo:** https://vcycene-lila-cs-tool.iampatelom.workers.dev/
+
 Internal customer operations queue tool for LILA (VCycene take-home exercise), built with **Vite + React + TypeScript + Tailwind CSS + Vitest** using an SDS (**Simple, Direct, Short**) design.
 
 ## Quick Start
