@@ -4,6 +4,8 @@ import type {
   HorizonFilterId,
   RadarPill,
 } from '../lib/signals';
+import type { HandoffAudience } from '../lib/handoff';
+import { CopyHandoffButton } from './CopyHandoffButton';
 
 export type ActiveFilter =
   | { kind: 'horizon'; id: HorizonFilterId }
@@ -18,6 +20,7 @@ interface OpsRadarProps {
   resolvedCount: number;
   visibleCount: number;
   onSelectFilter: (filter: ActiveFilter) => void;
+  getHandoffText: (audience: HandoffAudience) => string;
 }
 
 export function OpsRadar({
@@ -29,6 +32,7 @@ export function OpsRadar({
   resolvedCount,
   visibleCount,
   onSelectFilter,
+  getHandoffText,
 }: OpsRadarProps) {
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -206,11 +210,22 @@ export function OpsRadar({
         {summaryParts.join(' · ')}
       </span>
 
-      {/* Compact 1-line context only when a specific filter is active */}
+      {/* Compact 1-line context + Copy Handoff icon for team filters */}
       {isFiltered && activePill && (
-        <p className="w-full text-xs text-stone-600 dark:text-stone-400">
-          {activePill.context}
-        </p>
+        <div className="flex w-full items-center justify-between gap-2 text-xs text-stone-600 dark:text-stone-400">
+          <p className="min-w-0 flex-1">{activePill.context}</p>
+          {activeFilter.kind === 'category' &&
+            (activeFilter.id === 'firmware_wei' ||
+              activeFilter.id === 'warehouse_stalls' ||
+              activeFilter.id === 'needs_manager') && (
+              <CopyHandoffButton
+                getText={() =>
+                  getHandoffText(activeFilter.id as HandoffAudience)
+                }
+                ariaLabel={`Copy ${activePill.label} handoff`}
+              />
+            )}
+        </div>
       )}
     </div>
   );

@@ -68,5 +68,37 @@
 2. On dev server, status changes, saved notes, unsaved note drafts, and confirmed duplicate tuck all survive a hard page refresh.
 3. Clicking +1d Oct 6,+2d Oct 7,  and `+5d Oct 10` updates `T-104` and `T-108` labels and horizon filter counts live.
 
+## V3 — Extra Features (Handoffs, Safe-Merge CSV, Rules Popover & Polish)
+
+### 1. Single-Click Copy Handoff (`src/lib/handoff.ts`)
+- Deterministic, zero-LLM handoff generator built live from current ticket state, policy windows, and user-added notes:
+  - **Firmware / Wei:** Summarizes active `v2.4.1` mid-cycle halt tickets (`T-101/T-109`, `T-102`, `T-103`), contrasts excluded tickets (`T-112` on `v2.4.0` blinking amber only; `T-106` on `v2.4.1` Wi-Fi setup), includes `T-102` and `T-103` 30-day refund cutoff dates, and appends any user-added notes.
+  - **Warehouse Stalls:** Summarizes `T-105` (Rule 4 receipt confirmation pending) and `T-110` (replacement unallocated) with elapsed stall days and user-added notes.
+  - **Needs Manager:** Summarizes policy-exception decisions needed (e.g., Maya `T-101` past 30-day refund window, repeat 3rd contact) with user-added notes.
+- UI trigger: compact **Copy icon** (switches to checkmark/`Copied` state on click) paired with a `?` tooltip explaining its function in < 7 words (`"Copy live team handoff with notes"`).
+
+### 2. Safe-Merge CSV Re-Import (`src/lib/storage.ts` + Import Modal)
+- Two explicit import modes:
+  - **Keep my edits + re-import (Default):** Updates base CSV rows by `ticket_id`, appends new `ticket_id`s, and preserves all local status overrides, user notes, unsaved drafts, and confirmed duplicate links.
+  - **Replace all:** Replaces the queue with the imported CSV and clears local edits.
+- Displays a 1-line summary (`12 updated · 3 new · 4 local edits kept`) and surfaces strict RFC-4180 parse errors cleanly from `src/lib/csv.ts`.
+
+### 3. Compact Rules & Legend Popover (Header)
+- Single `? Rules` button in the header opens a compact popover showing:
+  - The 4 House Rules
+  - Priority Tier definitions (`P0`–`P3`)
+  - Severity progress bar color legend (`red`, `amber`, `purple`, `emerald`)
+
+### 4. Drawer & Escalation Polish
+- Policy Breakdown in the drawer is collapsible and deduplicated (never repeats the same line across status rows and reason bullets).
+- Rename `"Original CSV Note · Read-only"` to `"Original Note"`.
+- Setting status to `escalated` counts as **action taken** (clears overdue SLA breach while keeping the ticket active for owner tracking).
+
+## V3 Acceptance Criteria
+1. `src/lib/handoff.ts` and Safe-Merge CSV re-import are covered by Vitest (`npm test`), `npm run typecheck`, and `npm run build` all pass.
+2. User-added notes appear in generated handoffs and survive CSV re-import in `Keep my edits + re-import` mode without corrupting policy evaluation.
+3. Setting a ticket to `escalated` clears its SLA-overdue state while keeping it active (not `P3 · Low`).
+
+
 
 

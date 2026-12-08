@@ -219,13 +219,15 @@ describe('LILA deterministic policy engine (src/lib/policy.ts)', () => {
     expect(t103.refundDaysRemaining).toBe(15);
   });
 
-  it('supports explicit escalated TicketStatus without demoting to P3', () => {
+  it('treats escalated status as action taken (clears SLA overdue without demoting to P3)', () => {
     const escalated = evaluateTicket(
-      { ...byId('T-101'), status: 'escalated' },
+      { ...byId('T-104'), status: 'escalated' },
       DEFAULT_DATA_DATE,
       SAMPLE_TICKETS,
     );
     expect(escalated.tier).toBe('P0 · Act Now');
-    expect(escalated.slaState.status).not.toBe('closed');
+    expect(escalated.slaState.status).toBe('ok');
+    expect(escalated.slaState.overdueBusinessDays).toBe(0);
+    expect(escalated.slaState.label).toBe('Escalated · action taken');
   });
 });

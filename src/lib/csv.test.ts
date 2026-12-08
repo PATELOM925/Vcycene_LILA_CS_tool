@@ -61,9 +61,15 @@ describe('RFC-4180 CSV parser (src/lib/csv.ts)', () => {
     );
   });
 
-  it('rejects malformed quoting (unclosed quote, trailing chars, mid-field quote)', () => {
+  it('rejects malformed quoting (unclosed quote, trailing chars, mid-field quote) and mismatched column counts', () => {
     expect(() => parseCsvRows('a,"unclosed')).toThrow(/unclosed quoted field/i);
     expect(() => parseCsvRows('a,"quoted"extra,b')).toThrow(/after closing quote/i);
     expect(() => parseCsvRows('a,un"quoted,b')).toThrow(/inside unquoted field/i);
+
+    const shortRow = [
+      'ticket_id,opened,customer,country,delivered,firmware,issue,status,last_reply_from,last_reply_date,notes',
+      'T-999,2026-10-05,Short Row,US',
+    ].join('\n');
+    expect(() => parseTicketsCsv(shortRow)).toThrow(/expected 11 columns, got 4/i);
   });
 });

@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import type { EvaluatedTicket, TicketStatus } from '../types/ticket';
 import type { TicketNote } from '../lib/storage';
 import { formatShortDate } from '../lib/policy';
+import {
+  getHandoffAudienceForTicket,
+  type HandoffAudience,
+} from '../lib/handoff';
+import { CopyHandoffButton } from './CopyHandoffButton';
 
 function formatNoteTimestamp(iso: string): string {
   const date = new Date(iso);
@@ -33,6 +38,7 @@ interface TicketDrawerProps {
   onDeleteNote: (ticketId: string, noteId: string) => void;
   onMarkDuplicate: (duplicateId: string, primaryId: string) => void;
   onUnmarkDuplicate: (duplicateId: string) => void;
+  getHandoffText: (audience: HandoffAudience) => string;
 }
 
 export function TicketDrawer({
@@ -51,15 +57,18 @@ export function TicketDrawer({
   onDeleteNote,
   onMarkDuplicate,
   onUnmarkDuplicate,
+  getHandoffText,
 }: TicketDrawerProps) {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState<string>('');
+  const [policyOpen, setPolicyOpen] = useState<boolean>(false);
 
   const currentTicketId = evaluated?.ticket.ticket_id ?? null;
 
   useEffect(() => {
     setEditingNoteId(null);
     setEditingText('');
+    setPolicyOpen(false);
   }, [currentTicketId]);
 
   if (!evaluated) {
@@ -93,6 +102,24 @@ export function TicketDrawer({
     ? issueCategory
     : `${issueCategory} · v${ticket.firmware}`;
 
+  const handoffAudience = getHandoffAudienceForTicket(evaluated);
+
+  // Deduplicate reasons against the structured Policy Breakdown rows
+  const shownValues = [
+    slaState.label,
+    policyWindow.statusLabel,
+    internalStall.label ?? '',
+  ]
+    .filter(Boolean)
+    .map((s) => s.trim().toLowerCase());
+
+  const uniqueReasons = reasons.filter((reason) => {
+    const norm = reason.trim().toLowerCase();
+    return !shownValues.some(
+      (shown) => norm === shown || norm.endsWith(shown),
+    );
+  });
+
   return (
     <aside className="rounded-xl border border-stone-200 bg-white p-4 lg:sticky lg:top-4 dark:border-[#263029] dark:bg-[#181e1a]">
       {/* Header */}
@@ -114,9 +141,17 @@ export function TicketDrawer({
           </p>
         </div>
 
-        <span className="rounded-full bg-[#1f5a3b] px-2.5 py-0.5 text-xs font-semibold text-white dark:bg-emerald-600">
-          {tier}
-        </span>
+        <div className="flex items-center gap-2">
+          {handoffAudience && (
+            <CopyHandoffButton
+              getText={() => getHandoffText(handoffAudience)}
+              ariaLabel={`Copy handoff for ${ticket.ticket_id}`}
+            />
+          )}
+          <span className="rounded-full bg-[#1f5a3b] px-2.5 py-0.5 text-xs font-semibold text-white dark:bg-emerald-600">
+            {tier}
+          </span>
+        </div>
       </div>
 
       {/* Issue Quote */}
@@ -357,7 +392,7 @@ export function TicketDrawer({
             {originalNote && (
               <div className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-2 text-xs text-stone-700 dark:border-[#2c3830] dark:bg-[#151b17] dark:text-stone-300">
                 <span className="block text-[10px] font-semibold tracking-wide text-stone-400 uppercase dark:text-stone-500">
-                  Original CSV Note · Read-only
+                  Original Note
                 </span>
                 {originalNote}
               </div>
@@ -366,56 +401,75 @@ export function TicketDrawer({
         )}
       </div>
 
-      {/* Policy Breakdown */}
-      <div className="mt-4 space-y-1.5 rounded-lg border border-stone-200 p-3 text-xs dark:border-[#263029]">
-        <h3 className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase dark:text-stone-400">
-          Policy Breakdown
-        </h3>
-        <div className="flex justify-between gap-2">
-          <span className="text-stone-500 dark:text-stone-400">Reply SLA</span>
-          <span className="text-right font-medium text-stone-800 dark:text-stone-200">
-            {slaState.label}
+      {/* Collapsible Policy Breakdown (deduplicated) */}
+      <div className="mt-4 rounded-lg border border-stone-200 text-xs dark:border-[#263029]">
+        <button
+          type="button"
+          aria-expanded={policyOpen}
+          onClick={() => setPolicyOpen((v) => !v)}
+          className="flex w-full items-center justify-between px-3 py-2 text-left"
+        >
+          <span className="text-[11px] font-semibold tracking-wide text-stone-500 uppercase dark:text-stone-400">
+            Policy Breakdown
           </span>
-        </div>
-        <div className="flex justify-between gap-2">
-          <span className="text-stone-500 dark:text-stone-400">
-            Policy Window
+          <span className="text-[11px] text-stone-400 dark:text-stone-500">
+            {policyOpen ? '▾ Hide' : '▸ Show'}
           </span>
-          <span className="text-right font-medium text-stone-800 dark:text-stone-200">
-            {policyWindow.statusLabel}
-          </span>
-        </div>
-        {refundWindowEndDate && refundDaysRemaining !== null && (
-          <div className="flex justify-between gap-2">
-            <span className="text-stone-500 dark:text-stone-400">
-              30d Refund Window
-            </span>
-            <span className="text-right font-medium text-stone-800 dark:text-stone-200">
-              Ends {formatShortDate(refundWindowEndDate)} (
-              {refundDaysRemaining >= 0
-                ? `${refundDaysRemaining}d left`
-                : `${Math.abs(refundDaysRemaining)}d past`}
-              )
-            </span>
+        </button>
+
+        {policyOpen && (
+          <div className="space-y-1.5 border-t border-stone-100 px-3 py-2.5 dark:border-[#263029]">
+            <div className="flex justify-between gap-2">
+              <span className="text-stone-500 dark:text-stone-400">
+                Reply SLA
+              </span>
+              <span className="text-right font-medium text-stone-800 dark:text-stone-200">
+                {slaState.label}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-stone-500 dark:text-stone-400">
+                Policy Window
+              </span>
+              <span className="text-right font-medium text-stone-800 dark:text-stone-200">
+                {policyWindow.statusLabel}
+              </span>
+            </div>
+            {refundWindowEndDate && refundDaysRemaining !== null && (
+              <div className="flex justify-between gap-2">
+                <span className="text-stone-500 dark:text-stone-400">
+                  30d Refund Window
+                </span>
+                <span className="text-right font-medium text-stone-800 dark:text-stone-200">
+                  Ends {formatShortDate(refundWindowEndDate)} (
+                  {refundDaysRemaining >= 0
+                    ? `${refundDaysRemaining}d left`
+                    : `${Math.abs(refundDaysRemaining)}d past`}
+                  )
+                </span>
+              </div>
+            )}
+            {internalStall.active && internalStall.label && (
+              <div className="flex justify-between gap-2">
+                <span className="text-stone-500 dark:text-stone-400">
+                  Internal Stall
+                </span>
+                <span className="text-right font-medium text-amber-800 dark:text-amber-300">
+                  {internalStall.label}
+                </span>
+              </div>
+            )}
+            {uniqueReasons.length > 0 && (
+              <div className="border-t border-stone-100 pt-2 dark:border-[#263029]">
+                <ul className="space-y-0.5 text-stone-700 dark:text-stone-300">
+                  {uniqueReasons.map((r) => (
+                    <li key={r}>• {r}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
-        {internalStall.active && internalStall.label && (
-          <div className="flex justify-between gap-2">
-            <span className="text-stone-500 dark:text-stone-400">
-              Internal Stall
-            </span>
-            <span className="text-right font-medium text-amber-800 dark:text-amber-300">
-              {internalStall.label}
-            </span>
-          </div>
-        )}
-        <div className="border-t border-stone-100 pt-2 dark:border-[#263029]">
-          <ul className="space-y-0.5 text-stone-700 dark:text-stone-300">
-            {reasons.map((r) => (
-              <li key={r}>• {r}</li>
-            ))}
-          </ul>
-        </div>
       </div>
 
       {/* Compact Metadata + Related Links */}

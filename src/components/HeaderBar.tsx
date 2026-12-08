@@ -1,4 +1,5 @@
 import { DEFAULT_DATA_DATE, formatShortDate } from '../lib/policy';
+import { RulesPopover } from './RulesPopover';
 
 interface DateStep {
   date: string;
@@ -17,6 +18,7 @@ interface HeaderBarProps {
   onChangeDate: (date: string) => void;
   hasLocalChanges: boolean;
   onResetDemo: () => void;
+  onOpenImport: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
 }
@@ -26,6 +28,7 @@ export function HeaderBar({
   onChangeDate,
   hasLocalChanges,
   onResetDemo,
+  onOpenImport,
   darkMode,
   onToggleDarkMode,
 }: HeaderBarProps) {
@@ -81,6 +84,16 @@ export function HeaderBar({
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenImport}
+            className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-600 transition hover:bg-stone-100 dark:border-[#2c3830] dark:bg-[#1e2621] dark:text-stone-300 dark:hover:bg-[#2a352e]"
+          >
+            Import CSV
+          </button>
+
+          <RulesPopover />
 
           <button
             type="button"

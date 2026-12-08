@@ -139,6 +139,11 @@ export function parseTicketsCsv(raw: string): Ticket[] {
 
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
+    if (row.length !== headers.length) {
+      throw new Error(
+        `Malformed CSV row ${i + 1}: expected ${headers.length} columns, got ${row.length}`,
+      );
+    }
     const ticketId = getCell(row, 'ticket_id');
     if (!ticketId || seenIds.has(ticketId)) {
       continue;

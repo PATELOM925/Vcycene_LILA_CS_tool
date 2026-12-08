@@ -11,6 +11,7 @@ import {
   deleteTicketNote,
   discardNoteDraft,
   editTicketNote,
+  importCsvTickets,
   loadQueueState,
   markTicketDuplicate,
   saveQueueState,
@@ -149,5 +150,41 @@ describe('Browser persistence & draft recovery (src/lib/storage.ts)', () => {
     const evaluated = evaluateTicket(t106, DEFAULT_DATA_DATE, mergedWithKeyword);
     expect(evaluated.issueCategory).toBe('Setup / Onboarding');
     expect(evaluated.policyWindow.type).toBe('none');
+  });
+
+  it('supports Safe-Merge CSV re-import keeping local edits and Replace All mode', () => {
+    let state = createEmptyPersistedState();
+    state = setTicketStatus(state, 'T-104', 'escalated');
+    state = addTicketNote(state, 'T-104', 'Filed UPS claim #9912', '2026-10-05T10:00:00.000Z');
+
+    const incomingCsv = [
+      'ticket_id,opened,customer,country,delivered,firmware,issue,status,last_reply_from,last_reply_date,notes',
+      'T-104,2026-09-24,Tom Lindqvist,US,2026-09-22,2.3.0,"Box arrived crushed and lid cracked. Updated photos.",waiting on us,customer,2026-09-24,"Carrier claim not filed yet."',
+      'T-113,2026-10-05,Liam Patel,CA,2026-10-01,2.4.1,"Needs quick Wi-Fi setup help.",open,customer,2026-10-05,',
+    ].join('\n');
+
+    const mergedResult = importCsvTickets(SAMPLE_TICKETS, state, incomingCsv, 'merge');
+    expect(mergedResult.summary).toMatchObject({
+      updated: 1,
+      added: 1,
+      localEditsKept: 1,
+    });
+    expect(mergedResult.nextState.importedBaseTickets).toHaveLength(13);
+    expect(mergedResult.nextState.statusOverrides['T-104']).toBe('escalated');
+    expect(mergedResult.nextState.notes['T-104']).toHaveLength(1);
+
+    const applied = applyPersistedState(
+      mergedResult.nextState.importedBaseTickets!,
+      mergedResult.nextState,
+    );
+    expect(applied.find((t) => t.ticket_id === 'T-104')?.status).toBe('escalated');
+    expect(applied.find((t) => t.ticket_id === 'T-104')?.issue).toContain('Updated photos');
+    expect(applied.find((t) => t.ticket_id === 'T-113')?.customer).toBe('Liam Patel');
+
+    // Replace all clears local edits
+    const replaced = importCsvTickets(SAMPLE_TICKETS, state, incomingCsv, 'replace');
+    expect(replaced.nextState.importedBaseTickets).toHaveLength(2);
+    expect(replaced.nextState.statusOverrides).toEqual({});
+    expect(replaced.nextState.notes).toEqual({});
   });
 });

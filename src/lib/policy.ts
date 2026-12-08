@@ -203,6 +203,15 @@ function evaluateSla(ticket: Ticket, dataDate: string): SlaState {
     };
   }
 
+  if (ticket.status.toLowerCase() === 'escalated') {
+    return {
+      status: 'ok',
+      dueDate: null,
+      overdueBusinessDays: 0,
+      label: 'Escalated · action taken',
+    };
+  }
+
   if (ticket.last_reply_from === 'us') {
     return {
       status: 'internal_wait',
@@ -630,8 +639,10 @@ export function evaluateTicket(
       reasons.push('Firmware v2.4.1 mid-cycle halt pattern — escalate to Wei');
     }
 
-    // 6. Reply SLA (Rule 1)
-    if (slaState.status === 'overdue') {
+    // 6. Reply SLA (Rule 1) or Escalated action taken
+    if (ticket.status.toLowerCase() === 'escalated') {
+      reasons.push('Escalated · action taken');
+    } else if (slaState.status === 'overdue') {
       score = Math.max(score, 48 + Math.min(10, slaState.overdueBusinessDays * 2));
       reasons.push(`Rule 1 SLA: ${slaState.label}`);
     } else if (slaState.status === 'due_today') {

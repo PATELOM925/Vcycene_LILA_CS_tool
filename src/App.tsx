@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import sampleCsvRaw from './data/tickets.csv?raw';
 import { parseTicketsCsv } from './lib/csv';
+import { buildHandoffText, type HandoffAudience } from './lib/handoff';
 import { DEFAULT_DATA_DATE, rankTickets } from './lib/policy';
 import {
   buildCategoryPills,
@@ -18,16 +19,19 @@ import {
   deleteTicketNote,
   discardNoteDraft,
   editTicketNote,
+  importCsvTickets,
   loadQueueState,
   markTicketDuplicate,
   saveQueueState,
   setNoteDraft,
   setTicketStatus,
   unmarkTicketDuplicate,
+  type CsvImportMode,
   type PersistedQueueState,
 } from './lib/storage';
 import type { EvaluatedTicket, TicketStatus } from './types/ticket';
 import { HeaderBar } from './components/HeaderBar';
+import { ImportCsvModal } from './components/ImportCsvModal';
 import { OpsRadar, type ActiveFilter } from './components/OpsRadar';
 import { TicketCard } from './components/TicketCard';
 import { TicketDrawer } from './components/TicketDrawer';
@@ -48,6 +52,8 @@ export default function App() {
   const [expandedTucked, setExpandedTucked] = useState<Record<string, boolean>>(
     {},
   );
+  const [importOpen, setImportOpen] = useState<boolean>(false);
+  const [importBanner, setImportBanner] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
@@ -69,9 +75,11 @@ export default function App() {
     }
   }, [darkMode]);
 
+  const activeBaseTickets = persisted.importedBaseTickets ?? BASE_TICKETS;
+
   const mergedTickets = useMemo(
-    () => applyPersistedState(BASE_TICKETS, persisted),
-    [persisted],
+    () => applyPersistedState(activeBaseTickets, persisted),
+    [activeBaseTickets, persisted],
   );
 
   const rankedTickets = useMemo(
@@ -130,8 +138,6 @@ export default function App() {
         : matchesCategoryFilter(item, activeFilter.id, duplicatePairs),
     );
 
-    // Keep tucked duplicates visible directly in the Duplicate Pair view;
-    // otherwise tuck them underneath their primary card.
     if (
       activeFilter.kind === 'category' &&
       activeFilter.id === 'duplicate_pair'
@@ -160,11 +166,11 @@ export default function App() {
   const originalNote = useMemo(() => {
     if (!selectedEvaluated) return '';
     return (
-      BASE_TICKETS.find(
+      activeBaseTickets.find(
         (t) => t.ticket_id === selectedEvaluated.ticket.ticket_id,
       )?.notes ?? ''
     );
-  }, [selectedEvaluated]);
+  }, [selectedEvaluated, activeBaseTickets]);
 
   const selectedDuplicatePartner = useMemo(() => {
     if (!selectedEvaluated) return null;
@@ -187,12 +193,12 @@ export default function App() {
   }, [selectedDuplicatePartner, mergedTickets]);
 
   const hasLocalChanges =
+    Boolean(persisted.importedBaseTickets) ||
     Object.keys(persisted.statusOverrides).length > 0 ||
     Object.keys(persisted.notes).length > 0 ||
     Object.keys(persisted.drafts).length > 0 ||
     Object.keys(persisted.duplicateLinks).length > 0;
 
-  // Selecting 'duplicate' on EITHER side of a pair links cleanly to its partner
   const handleStatusChange = (ticketId: string, status: TicketStatus) => {
     if (status.toLowerCase() === 'duplicate') {
       const partner = getDuplicatePartner(ticketId, duplicatePairs);
@@ -241,12 +247,32 @@ export default function App() {
     setPersisted((prev) => unmarkTicketDuplicate(prev, duplicateId, 'open'));
   };
 
+  const handleImportCsv = (rawCsv: string, mode: CsvImportMode): string | null => {
+    try {
+      const { nextState, summary } = importCsvTickets(
+        activeBaseTickets,
+        persisted,
+        rawCsv,
+        mode,
+      );
+      setPersisted(nextState);
+      setImportBanner(summary.message);
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Failed to parse CSV.';
+    }
+  };
+
+  const getHandoffText = (audience: HandoffAudience) =>
+    buildHandoffText(audience, rankedTickets, persisted.notes, dataDate);
+
   const handleResetDemo = () => {
     clearQueueState();
     setPersisted(createEmptyPersistedState());
     setDataDate(DEFAULT_DATA_DATE);
     setActiveFilter({ kind: 'horizon', id: 'all' });
     setExpandedTucked({});
+    setImportBanner(null);
     setSelectedId('T-104');
   };
 
@@ -257,13 +283,34 @@ export default function App() {
         onChangeDate={setDataDate}
         hasLocalChanges={hasLocalChanges}
         onResetDemo={handleResetDemo}
+        onOpenImport={() => setImportOpen(true)}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
+      />
+
+      <ImportCsvModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={handleImportCsv}
       />
 
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-12">
         {/* Left Pane: Filter Popover + Compact Prioritized Queue */}
         <section className="space-y-2.5 lg:col-span-7" aria-label="Ticket queue">
+          {importBanner && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+              <span>CSV imported: {importBanner}</span>
+              <button
+                type="button"
+                onClick={() => setImportBanner(null)}
+                aria-label="Dismiss import summary"
+                className="rounded px-1 text-emerald-700 hover:bg-emerald-200/60 dark:text-emerald-300"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
           <OpsRadar
             horizonPills={horizonPills}
             categoryPills={categoryPills}
@@ -273,6 +320,7 @@ export default function App() {
             resolvedCount={resolvedCount}
             visibleCount={filteredTickets.length}
             onSelectFilter={setActiveFilter}
+            getHandoffText={getHandoffText}
           />
 
           {filteredTickets.length === 0 ? (
@@ -340,6 +388,7 @@ export default function App() {
             onDeleteNote={handleDeleteNote}
             onMarkDuplicate={handleMarkDuplicate}
             onUnmarkDuplicate={handleUnmarkDuplicate}
+            getHandoffText={getHandoffText}
           />
         </section>
       </main>
