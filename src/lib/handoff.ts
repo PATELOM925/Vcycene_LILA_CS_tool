@@ -7,14 +7,15 @@ export type HandoffAudience =
   | 'warehouse_stalls'
   | 'needs_manager';
 
-function formatUserNotes(
-  ticketId: string,
-  userNotes: Record<string, TicketNote[]>,
-): string {
-  const list = userNotes[ticketId] ?? [];
-  if (list.length === 0) return '';
-  return ` | Ops notes: ${list.map((n) => n.text).join('; ')}`;
-}
+const formatNotes = (id: string, userNotes: Record<string, TicketNote[]>) => {
+  const list = userNotes[id] ?? [];
+  return list.length > 0 ? ` — Note: ${list.map((n) => n.text).join('; ')}` : '';
+};
+
+const shortenIssue = (issue: string) => {
+  const first = issue.split('.')[0]?.trim() ?? issue.trim();
+  return first.length > 52 ? `${first.slice(0, 49).trim()}...` : first;
+};
 
 export function getHandoffAudienceForTicket(
   evaluated: EvaluatedTicket,
@@ -38,83 +39,85 @@ export function buildHandoffText(
 
   if (audience === 'firmware_wei') {
     const halts = active.filter((e) => e.owners.includes('Firmware / Wei'));
-    const lines = [
-      `Firmware v2.4.1 Handoff — Wei (${dateLabel})`,
-      `Active mid-cycle halt tickets (${halts.length}):`,
-    ];
-
-    for (const item of halts) {
+    const bullets = halts.map((item) => {
       const t = item.ticket;
-      const refundNote =
-        item.refundWindowEndDate && item.refundDaysRemaining !== null
-          ? item.refundDaysRemaining >= 0
-            ? ` | 30d refund ends ${formatShortDate(item.refundWindowEndDate)} (${item.refundDaysRemaining}d left)`
-            : ` | Past 30d refund window`
+      const cutoff =
+        item.refundWindowEndDate && item.refundDaysRemaining !== null && item.refundDaysRemaining >= 0
+          ? `; refund ends ${formatShortDate(item.refundWindowEndDate)} (${item.refundDaysRemaining}d)`
           : '';
-      const notes = formatUserNotes(t.ticket_id, userNotes);
-      lines.push(
-        `- ${t.ticket_id} (${t.customer}, ${t.country}, ${t.status}): ${t.issue}${refundNote}${notes}`,
-      );
-    }
+      return `- ${t.ticket_id} (${t.country}): ${shortenIssue(t.issue)}${cutoff}${formatNotes(t.ticket_id, userNotes)}`;
+    });
 
-    lines.push(
-      'Excluded (non-halt): T-112 (v2.4.0 blinking amber while running normally), T-106 (v2.4.1 Wi-Fi setup).',
-    );
-    lines.push(
-      'Ask: Confirm if v2.4.1 has a known mid-cycle pause regression and whether a hotfix or rollback ETA is available before T-102/T-103 refund cutoffs.',
-    );
-    return lines.join('\n');
+    return [
+      `Wei — v2.4.1 mid-cycle halts (${dateLabel}):`,
+      ...bullets,
+      'Excluded: T-112 (v2.4.0 amber LED, runs fine), T-106 (Wi-Fi setup).',
+      'Ask: Known v2.4.1 bug? Need hotfix/rollback ETA before T-102/T-103 cutoffs.',
+    ].join('\n');
   }
 
   if (audience === 'warehouse_stalls') {
     const stalls = active.filter(
       (e) => e.owners.includes('Warehouse') || e.internalStall.active,
     );
-    const lines = [
-      `Warehouse & Fulfillment Handoff (${dateLabel})`,
-      `Blocked tickets (${stalls.length}):`,
-    ];
-
-    for (const item of stalls) {
+    const bullets = stalls.map((item) => {
       const t = item.ticket;
-      const stallText = item.internalStall.label
-        ? ` | ${item.internalStall.label}`
-        : '';
-      const notes = formatUserNotes(t.ticket_id, userNotes);
-      lines.push(
-        `- ${t.ticket_id} (${t.customer}, ${t.country}, ${t.status}): ${t.issue}${stallText}${notes}`,
-      );
-    }
+      const detail =
+        item.internalStall.label ?? shortenIssue(t.issue);
+      return `- ${t.ticket_id} (${t.customer}, ${t.country}): ${detail}${formatNotes(t.ticket_id, userNotes)}`;
+    });
 
-    lines.push(
-      'Ask: Confirm warehouse receipt on T-105 (unblocks Rule 4 refund payout) and allocate/ship replacement tracking for T-110 today.',
-    );
-    return lines.join('\n');
+    return [
+      `Warehouse — stalled tickets (${dateLabel}):`,
+      ...bullets,
+      'Ask: Confirm T-105 arrival to release refund and allocate/ship T-110 tracking today.',
+    ].join('\n');
   }
 
-  // needs_manager
-  const managerTickets = active.filter((e) =>
-    e.owners.includes('Needs Manager'),
+  // needs_manager: Done, Blocked, Decision needed
+  const resolved = evaluatedTickets.filter(
+    (e) => e.ticket.status.toLowerCase() === 'resolved',
   );
-  const lines = [
-    `Manager Decision Needed (${dateLabel})`,
-    `Policy-exception tickets (${managerTickets.length}):`,
-  ];
+  const doneLine =
+    resolved.length > 0
+      ? `Done (${resolved.length}): ${resolved.map((e) => e.ticket.ticket_id).join(', ')}.`
+      : 'Done: 0 resolved yet.';
 
-  for (const item of managerTickets) {
+  const weiIds = active
+    .filter((e) => e.owners.includes('Firmware / Wei'))
+    .map((e) => e.ticket.ticket_id);
+  const whIds = active
+    .filter((e) => e.owners.includes('Warehouse') || e.internalStall.active)
+    .map((e) => e.ticket.ticket_id);
+  const blockedParts = [
+    weiIds.length ? `Wei v2.4.1 (${weiIds.join(', ')})` : '',
+    whIds.length ? `Warehouse (${whIds.join(', ')})` : '',
+  ].filter(Boolean);
+
+  const managerItems = active.filter((e) => e.owners.includes('Needs Manager'));
+  // Collapse Maya's duplicate follow-up T-109 into T-101 if both are still open
+  const primaryManager = managerItems.filter(
+    (e) =>
+      !(
+        e.ticket.ticket_id === 'T-109' &&
+        managerItems.some((m) => m.ticket.ticket_id === 'T-101')
+      ),
+  );
+
+  const decisions = primaryManager.map((item) => {
     const t = item.ticket;
-    const windowInfo =
-      item.policyWindow.type !== 'none'
-        ? ` | ${item.policyWindow.statusLabel}`
-        : '';
-    const notes = formatUserNotes(t.ticket_id, userNotes);
-    lines.push(
-      `- ${t.ticket_id} (${t.customer}, ${t.country}, ${t.status}): ${t.issue}${windowInfo}${notes}`,
-    );
-  }
+    const windowSummary =
+      item.policyWindow.type === 'refund' && item.policyWindow.eligible === false
+        ? `Day ${item.policyWindow.elapsedDays} (>30d); 3rd contact`
+        : item.policyWindow.statusLabel;
+    return `- ${t.ticket_id} (${t.customer}): ${windowSummary} — approve exception or hold warranty-only?${formatNotes(t.ticket_id, userNotes)}`;
+  });
 
-  lines.push(
-    'Decision needed: Approve a one-time refund exception or confirm warranty replacement-only under Rule 2.',
-  );
-  return lines.join('\n');
+  return [
+    `Manager EOD (${dateLabel}):`,
+    doneLine,
+    `Blocked: ${blockedParts.length ? blockedParts.join('; ') : 'None'}.`,
+    'Decision needed:',
+    ...decisions,
+  ].join('\n');
 }

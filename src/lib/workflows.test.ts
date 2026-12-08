@@ -94,7 +94,21 @@ describe('End-to-end ops workflows (persistence, duplicates, CSV merge, handoffs
     expect(merged.find((t) => t.ticket_id === 'T-104')?.status).toBe('escalated');
     expect(merged.find((t) => t.ticket_id === 'T-113')?.customer).toBe('Liam Patel');
 
-    // Deterministic handoffs include live user notes, refund cutoffs, and exclusions
+    // Deterministic handoffs include live user notes, refund cutoffs, exclusions, and stay concise (<= 100w)
+    const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+    const defaultRanked = rankTickets(SAMPLE, DEFAULT_DATA_DATE);
+    const defaultWei = buildHandoffText('firmware_wei', defaultRanked, {}, DEFAULT_DATA_DATE);
+    const defaultMgr = buildHandoffText('needs_manager', defaultRanked, {}, DEFAULT_DATA_DATE);
+    const defaultWh = buildHandoffText('warehouse_stalls', defaultRanked, {}, DEFAULT_DATA_DATE);
+
+    expect(wordCount(defaultWei)).toBeLessThanOrEqual(95);
+    expect(wordCount(defaultMgr)).toBeLessThanOrEqual(95);
+    expect(wordCount(defaultWh)).toBeLessThanOrEqual(80);
+    expect(defaultMgr).toContain('Done:');
+    expect(defaultMgr).toContain('Blocked:');
+    expect(defaultMgr).toContain('Decision needed:');
+
     const ranked = rankTickets(merged, DEFAULT_DATA_DATE);
     const wei = buildHandoffText('firmware_wei', ranked, nextState.notes, DEFAULT_DATA_DATE);
     expect(wei).toContain('Oct 12');

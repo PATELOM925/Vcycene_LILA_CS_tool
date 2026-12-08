@@ -93,6 +93,7 @@ export function TicketCard({
   selectedTicketId,
 }: TicketCardProps) {
   const { ticket, tier, issueCategory } = evaluated;
+  const isResolved = ticket.status.toLowerCase() === 'resolved';
   const bar = getSeverityBar(evaluated);
   const badges = buildCompactBadges(evaluated, hasDraft, isDuplicatePair);
 
@@ -108,7 +109,11 @@ export function TicketCard({
             onSelect(ticket.ticket_id);
           }
         }}
-        className={`cursor-pointer rounded-xl border bg-white px-3.5 py-2.5 transition dark:bg-[#181e1a] ${
+        className={`cursor-pointer rounded-xl border px-3.5 py-2.5 transition ${
+          isResolved
+            ? 'border-dashed bg-stone-50/80 opacity-65 hover:opacity-90 dark:bg-[#141915]'
+            : 'bg-white dark:bg-[#181e1a]'
+        } ${
           selected
             ? 'border-[#1f5a3b] ring-2 ring-[#1f5a3b]/15 dark:border-emerald-500 dark:ring-emerald-500/20'
             : 'border-stone-200 hover:border-stone-300 dark:border-[#263029] dark:hover:border-[#37463c]'
@@ -117,10 +122,22 @@ export function TicketCard({
         {/* Row 1: ID / Name / Country·FW + Priority Tier */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 font-mono text-xs font-bold text-stone-900 dark:text-stone-100">
+            <span
+              className={`shrink-0 font-mono text-xs font-bold ${
+                isResolved
+                  ? 'text-stone-500 line-through decoration-stone-400/70 dark:text-stone-400'
+                  : 'text-stone-900 dark:text-stone-100'
+              }`}
+            >
               {ticket.ticket_id}
             </span>
-            <span className="truncate text-sm font-semibold text-stone-900 dark:text-stone-100">
+            <span
+              className={`truncate text-sm font-semibold ${
+                isResolved
+                  ? 'text-stone-500 line-through decoration-stone-400/70 dark:text-stone-400'
+                  : 'text-stone-900 dark:text-stone-100'
+              }`}
+            >
               {ticket.customer}
             </span>
             <span className="shrink-0 text-[11px] text-stone-400 dark:text-stone-500">
@@ -128,9 +145,15 @@ export function TicketCard({
             </span>
           </div>
 
-          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TIER_STYLES[tier]}`}>
-            {tier}
-          </span>
+          {isResolved ? (
+            <span className="shrink-0 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-400">
+              ✓ Resolved
+            </span>
+          ) : (
+            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TIER_STYLES[tier]}`}>
+              {tier}
+            </span>
+          )}
         </div>
 
         {/* Row 2: Colored bold category right beside 1-line customer issue (no progress-bar repetition) */}
