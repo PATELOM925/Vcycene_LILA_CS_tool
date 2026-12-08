@@ -42,8 +42,8 @@ Exceptions to any house rule require manager approval (UI flags `Needs Manager` 
 | --- | --- |
 | ![V2 Baseline](./docs/screenshots/v2-baseline-ui.png) | ![V2 SDS Cleanup](./docs/screenshots/v2-sds-cleanup.png) |
 
-| LILA Theme (Light) | LILA Theme (Dark) |
+| V3 Final (Light — LILA Theme) | V3 Final (Dark — LILA Theme) |
 | --- | --- |
-| ![LILA Light](./docs/screenshots/v2-lila-theme-light.png) | ![LILA Dark](./docs/screenshots/v2-lila-theme-dark.png) |
+| ![V3 Final Light](./docs/screenshots/v3-final-light.png) | ![V3 Final Dark](./docs/screenshots/v3-final-dark.png) |
 
 See [SPEC.md](./SPEC.md) for full policy rules and acceptance criteria.

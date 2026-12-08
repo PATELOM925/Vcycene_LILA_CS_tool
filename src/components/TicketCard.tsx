@@ -2,25 +2,17 @@ import type { EvaluatedTicket, OwnerBadge, PriorityTier } from '../types/ticket'
 import { getSeverityBar, type SeverityColor } from '../lib/signals';
 
 const TIER_STYLES: Record<PriorityTier, string> = {
-  'P0 · Act Now':
-    'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/60 dark:text-rose-300',
-  'P1 · High':
-    'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300',
-  'P2 · Today':
-    'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300',
-  'P3 · Low':
-    'border-stone-200 bg-stone-100 text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-400',
+  'P0 · Act Now': 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/60 dark:text-rose-300',
+  'P1 · High': 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300',
+  'P2 · Today': 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+  'P3 · Low': 'border-stone-200 bg-stone-100 text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-400',
 };
 
 const OWNER_STYLES: Record<OwnerBadge, string> = {
-  'Needs Manager':
-    'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-900/60',
-  'Firmware / Wei':
-    'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-900/60',
-  Warehouse:
-    'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60',
-  Support:
-    'bg-stone-50 text-stone-700 border-stone-200 dark:bg-[#222a24] dark:text-stone-300 dark:border-[#323e36]',
+  'Needs Manager': 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-900/60',
+  'Firmware / Wei': 'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-900/60',
+  Warehouse: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60',
+  Support: 'bg-stone-50 text-stone-700 border-stone-200 dark:bg-[#222a24] dark:text-stone-300 dark:border-[#323e36]',
 };
 
 const BAR_COLORS: Record<SeverityColor, string> = {
@@ -49,43 +41,31 @@ function buildCompactBadges(
   isDuplicatePair: boolean,
 ): CompactBadge[] {
   const badges: CompactBadge[] = [];
-
   if (hasDraft) {
     badges.push({
       key: 'draft',
       label: 'Unsaved Draft',
-      className:
-        'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950/80 dark:text-amber-300',
+      className: 'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950/80 dark:text-amber-300',
     });
   }
-
   for (const owner of evaluated.owners) {
     if (badges.length >= 3) break;
-    badges.push({
-      key: `owner-${owner}`,
-      label: owner,
-      className: OWNER_STYLES[owner],
-    });
+    badges.push({ key: `owner-${owner}`, label: owner, className: OWNER_STYLES[owner] });
   }
-
   if (isDuplicatePair && badges.length < 3) {
     badges.push({
       key: 'dup-pair',
       label: 'Duplicate Pair',
-      className:
-        'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 dark:border-fuchsia-900/60 dark:bg-fuchsia-950/60 dark:text-fuchsia-300',
+      className: 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 dark:border-fuchsia-900/60 dark:bg-fuchsia-950/60 dark:text-fuchsia-300',
     });
   }
-
   if (evaluated.ticket.status.toLowerCase() !== 'open' && badges.length < 3) {
     badges.push({
       key: 'status',
       label: evaluated.ticket.status,
-      className:
-        'border-stone-200 bg-stone-50 text-stone-700 capitalize dark:border-[#323e36] dark:bg-[#222a24] dark:text-stone-300',
+      className: 'border-stone-200 bg-stone-50 text-stone-700 capitalize dark:border-[#323e36] dark:bg-[#222a24] dark:text-stone-300',
     });
   }
-
   return badges.slice(0, 3);
 }
 
@@ -112,14 +92,9 @@ export function TicketCard({
   onSelect,
   selectedTicketId,
 }: TicketCardProps) {
-  const { ticket, tier, reasons } = evaluated;
+  const { ticket, tier, issueCategory } = evaluated;
   const bar = getSeverityBar(evaluated);
   const badges = buildCompactBadges(evaluated, hasDraft, isDuplicatePair);
-
-  // Skip any reason that repeats bar.label verbatim (e.g., T-110 / T-105 stall text)
-  const normalizedBar = bar.label.trim().toLowerCase();
-  const primaryReason =
-    reasons.find((r) => r.trim().toLowerCase() !== normalizedBar) ?? '';
 
   return (
     <div className="space-y-1">
@@ -153,22 +128,19 @@ export function TicketCard({
             </span>
           </div>
 
-          <span
-            className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TIER_STYLES[tier]}`}
-          >
+          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TIER_STYLES[tier]}`}>
             {tier}
           </span>
         </div>
 
-        {/* Row 2: 1-line issue + 1 non-duplicate "why first" line */}
+        {/* Row 2: Colored bold category right beside 1-line customer issue (no progress-bar repetition) */}
         <p className="mt-1 truncate text-xs text-stone-700 dark:text-stone-300">
-          {ticket.issue}
+          <span className={`font-semibold ${BAR_TEXT_COLORS[bar.color]}`}>
+            {issueCategory}
+          </span>
+          <span className="mx-1.5 text-stone-300 dark:text-stone-600">·</span>
+          <span>{ticket.issue}</span>
         </p>
-        {primaryReason && (
-          <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">
-            {primaryReason}
-          </p>
-        )}
 
         {/* Row 3: Compact progress bar + max 3 clean badges */}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -179,27 +151,21 @@ export function TicketCard({
                 style={{ width: `${bar.percent}%` }}
               />
             </div>
-            <span
-              className={`truncate text-[11px] font-medium ${BAR_TEXT_COLORS[bar.color]}`}
-            >
+            <span className={`truncate text-[11px] font-medium ${BAR_TEXT_COLORS[bar.color]}`}>
               {bar.label}
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {badges.map((badge) => (
-              <span
-                key={badge.key}
-                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${badge.className}`}
-              >
-                {badge.label}
+            {badges.map((b) => (
+              <span key={b.key} className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${b.className}`}>
+                {b.label}
               </span>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Tucked Confirmed Duplicate(s) */}
       {tuckedDuplicates.length > 0 && (
         <div className="ml-4 rounded-lg border border-dashed border-stone-300 bg-stone-100/70 px-3 py-1.5 dark:border-[#323e36] dark:bg-[#151b17]">
           <div className="flex items-center justify-between gap-2 text-xs text-stone-600 dark:text-stone-400">
@@ -209,15 +175,10 @@ export function TicketCard({
                 {tuckedDuplicates.map((d) => d.ticket.ticket_id).join(', ')}
               </span>
             </span>
-            <button
-              type="button"
-              onClick={onToggleTucked}
-              className="font-medium text-[#1f5a3b] hover:underline dark:text-emerald-400"
-            >
+            <button type="button" onClick={onToggleTucked} className="font-medium text-[#1f5a3b] hover:underline dark:text-emerald-400">
               {showTucked ? 'Hide' : 'Reveal'}
             </button>
           </div>
-
           {showTucked && (
             <div className="mt-1.5 space-y-1">
               {tuckedDuplicates.map((dup) => (
@@ -228,16 +189,12 @@ export function TicketCard({
                   className={`flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left text-xs transition ${
                     selectedTicketId === dup.ticket.ticket_id
                       ? 'border-[#1f5a3b] bg-white dark:border-emerald-500 dark:bg-[#1d2520]'
-                      : 'border-stone-200 bg-white hover:border-stone-300 dark:border-[#2c3830] dark:bg-[#181e1a] dark:hover:border-[#3a4a3f]'
+                      : 'border-stone-200 bg-white hover:border-stone-300 dark:border-[#2c3830] dark:bg-[#181e1a]'
                   }`}
                 >
                   <span className="truncate">
-                    <span className="font-mono font-semibold text-stone-800 dark:text-stone-100">
-                      {dup.ticket.ticket_id}
-                    </span>{' '}
-                    <span className="text-stone-600 dark:text-stone-400">
-                      {dup.ticket.issue}
-                    </span>
+                    <span className="font-mono font-semibold text-stone-800 dark:text-stone-100">{dup.ticket.ticket_id}</span>{' '}
+                    <span className="text-stone-600 dark:text-stone-400">{dup.ticket.issue}</span>
                   </span>
                   <span className="ml-2 shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-[#263029] dark:text-stone-300">
                     duplicate
